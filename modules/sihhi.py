@@ -4385,73 +4385,195 @@ with _t_sihhi:
                       key=_adet_key,
                   )
   
-                  # Tek serpantinli boyler için poz seçimi:
-                  # toplam gerekli hacim ve toplam hesaplanan debi, girilen adet sayısına
-                  # bölünür; her iki şartı da sağlayan en küçük poz seçilir.
+                  # Boyler seçimi: otomatik hesap veya kullanıcı kontrollü manuel kapasite/debi.
+                  _secim_key = f"boyler_secim_{_tab_prefix}_v56"
+                  _secim_modu = st.radio(
+                      "Seçim yöntemi",
+                      ["Otomatik hesaplanan değeri kullan", "Manuel seçim"],
+                      horizontal=True,
+                      key=_secim_key,
+                  )
+                  _manuel_secim = (_secim_modu == "Manuel seçim")
+
                   if _tab_prefix == "tek_serpantin":
-                      _secim_pozu, _gerekli_hacim_birim, _gerekli_debi_birim, _poz_yeterli = _boyler_poz_sec(
+                      _otomatik_poz, _gerekli_hacim_birim, _gerekli_debi_birim, _otomatik_yeterli = _boyler_poz_sec(
                           secilen_boyler_hacmi, boyler_ms, _boyler_adet
                       )
+                      _manuel_hacim_key = "boyler_manuel_hacim_tek_v90"
+                      _manuel_debi_key = "boyler_manuel_debi_tek_v90"
+                      _kapasite_secenekleri = [f"{x['hacim']} L | {x['poz']}" for x in TEK_SERPANTINLI_BOYLER_POZLARI]
+                      _otomatik_label = f"{_otomatik_poz['hacim']} L | {_otomatik_poz['poz']}"
+                      if st.session_state.get(_manuel_hacim_key) not in _kapasite_secenekleri:
+                          st.session_state[_manuel_hacim_key] = _otomatik_label
+                      if _manuel_debi_key not in st.session_state:
+                          st.session_state[_manuel_debi_key] = float(_otomatik_poz['debi_80_60'])
+
+                      if _manuel_secim:
+                          st.markdown("**Manuel Boyler Bilgileri**")
+                          _m1, _m2 = st.columns(2)
+                          with _m1:
+                              _manuel_kapasite_label = st.selectbox(
+                                  "Boyler kapasitesi / Cihaz Poz No",
+                                  _kapasite_secenekleri,
+                                  key=_manuel_hacim_key,
+                              )
+                          _manuel_kapasite_poz = next(x for x in TEK_SERPANTINLI_BOYLER_POZLARI if f"{x['hacim']} L | {x['poz']}" == _manuel_kapasite_label)
+                          with _m2:
+                              _manuel_debi = st.number_input(
+                                  "Boyler debisi [L/h]",
+                                  min_value=0.0, step=10.0, format="%.0f",
+                                  key=_manuel_debi_key,
+                              )
+                          _secim_pozu = _manuel_kapasite_poz
+                          _secim_debisi = float(_manuel_debi)
+                          _poz_yeterli = (
+                              float(_secim_pozu['hacim']) >= float(_gerekli_hacim_birim)
+                              and _secim_debisi >= float(_gerekli_debi_birim)
+                              and _secim_debisi <= float(_secim_pozu['debi_80_60'])
+                          )
+                          st.caption(
+                              f"Seçilen kapasiteye ait otomatik poz: **{_secim_pozu['poz']}**. "
+                              f"Poz katalog debisi: {_secim_pozu['debi_80_60']} L/h. "
+                              "Girilen debi cihaz listesine ve rapora aktarılır."
+                          )
+                      else:
+                          _secim_pozu = _otomatik_poz
+                          _secim_debisi = float(_secim_pozu['debi_80_60'])
+                          _poz_yeterli = _otomatik_yeterli
+                          st.info(
+                              f"Otomatik seçim: **{_secim_pozu['hacim']} L** | "
+                              f"**{_secim_pozu['debi_80_60']} L/h**"
+                          )
+
                       _boyler_secim_sonucu_key = "boyler_secim_sonucu_v59"
                       st.session_state[_boyler_secim_sonucu_key] = {
                           "tip": _tip_adi, "adet": int(_boyler_adet),
                           "poz": _secim_pozu["poz"], "hacim": int(_secim_pozu["hacim"]),
-                          "debi": int(_secim_pozu["debi_80_60"]),
+                          "debi": float(_secim_debisi),
+                          "poz_katalog_debisi": int(_secim_pozu["debi_80_60"]),
+                          "toplam_hacim": int(_secim_pozu["hacim"]) * int(_boyler_adet),
+                          "manuel_secim": bool(_manuel_secim),
                           "gerekli_hacim_birim": _gerekli_hacim_birim,
-                          "gerekli_debi_birim": _gerekli_debi_birim, "poz_yeterli": _poz_yeterli,
+                          "gerekli_debi_birim": _gerekli_debi_birim, "poz_yeterli": bool(_poz_yeterli),
                       }
-                      st.markdown("**Otomatik Boyler Seçimi**")
+                      st.markdown("**Boyler Seçim Sonucu**")
                       _c1, _c2, _c3, _c4 = st.columns(4)
                       with _c1: st.metric("Adet", int(_boyler_adet))
-                      with _c2: st.metric("Boyler hacmi", f"{_secim_pozu['hacim']} L")
-                      with _c3: st.metric("Boyler debisi", f"{_secim_pozu['debi_80_60']} L/h")
+                      with _c2: st.metric("Boyler kapasitesi", f"{_secim_pozu['hacim']} L")
+                      with _c3: st.metric("Boyler debisi", f"{_secim_debisi:.0f} L/h")
                       with _c4: st.metric("Cihaz Poz No", _secim_pozu["poz"])
-                      st.success(f"Seçilen Cihaz Poz No: **{_secim_pozu['poz']}**  |  Boyler: **{_secim_pozu['hacim']} L**  |  Debi: **{_secim_pozu['debi_80_60']} L/h**")
-                      st.caption(f"Her boyler için gerekli: {_gerekli_hacim_birim:.0f} L / {_gerekli_debi_birim:.0f} L/h")
-                      if not _poz_yeterli: st.warning("Hesaplanan gereksinim 25.175.1613 pozunun kapasite/debi sınırını aşıyor.")
-  
+                      st.success(
+                          f"Seçilen Cihaz Poz No: **{_secim_pozu['poz']}** | "
+                          f"Boyler: **{_secim_pozu['hacim']} L/adet** | "
+                          f"Toplam kapasite: **{int(_secim_pozu['hacim']) * int(_boyler_adet)} L** | "
+                          f"Debi: **{_secim_debisi:.0f} L/h/adet** | Adet: **{int(_boyler_adet)}**"
+                      )
+                      st.caption(f"Her boyler için hesaplanan ihtiyaç: {_gerekli_hacim_birim:.0f} L / {_gerekli_debi_birim:.0f} L/h")
+                      if not _poz_yeterli:
+                          st.warning(
+                              "Seçilen kapasite/debi hesaplanan ihtiyacı veya pozun katalog debi sınırını karşılamıyor. "
+                              "Manuel seçim korunmuştur; teknik uygunluğu kontrol edin."
+                          )
+
                   elif _tab_prefix == "cift_serpantin":
                       # Çift serpantin: alt serpantin kazan, üst serpantin güneştir.
-                      # Güneş rejimi Bölüm 4'teki 11. maddeden otomatik aktarılır.
-                      _gunes_rejim = str(
-                          st.session_state.get("rej_gunes_ist_v68", "60/40")
-                      )
+                      _gunes_rejim = str(st.session_state.get("rej_gunes_ist_v68", "60/40"))
                       st.session_state["boyler_gunes_rejimi_v66"] = _gunes_rejim
                       st.info(
                           f"Güneş serpantini rejimi: **{_gunes_rejim} °C sıcak su** "
                           "(Bölüm 4'ten otomatik aktarılır.)"
                       )
-                      _cift_poz, _cift_gerekli_hacim, _cift_gerekli_debi, _cift_yeterli = _cift_boyler_poz_sec(
+                      _otomatik_cift_poz, _cift_gerekli_hacim, _cift_gerekli_debi, _cift_otomatik_yeterli = _cift_boyler_poz_sec(
                           secilen_boyler_hacmi, boyler_ms, _boyler_adet
                       )
+                      _manuel_cift_hacim_key = "boyler_manuel_hacim_cift_v90"
+                      _manuel_alt_debi_key = "boyler_manuel_alt_debi_cift_v90"
+                      _manuel_ust_debi_key = "boyler_manuel_ust_debi_cift_v90"
+                      _cift_kapasite_secenekleri = [f"{x['hacim']} L | {x['poz']}" for x in CIFT_SERPANTINLI_BOYLER_POZLARI]
+                      _cift_otomatik_label = f"{_otomatik_cift_poz['hacim']} L | {_otomatik_cift_poz['poz']}"
+                      if st.session_state.get(_manuel_cift_hacim_key) not in _cift_kapasite_secenekleri:
+                          st.session_state[_manuel_cift_hacim_key] = _cift_otomatik_label
+                      if _manuel_alt_debi_key not in st.session_state:
+                          st.session_state[_manuel_alt_debi_key] = float(_otomatik_cift_poz['alt_debi'])
+                      if _manuel_ust_debi_key not in st.session_state:
+                          st.session_state[_manuel_ust_debi_key] = float(_otomatik_cift_poz['ust_debi'])
+
+                      if _manuel_secim:
+                          st.markdown("**Manuel Çift Serpantinli Boyler Bilgileri**")
+                          _manuel_cift_label = st.selectbox(
+                              "Boyler kapasitesi / Cihaz Poz No",
+                              _cift_kapasite_secenekleri,
+                              key=_manuel_cift_hacim_key,
+                          )
+                          _manuel_cift_poz = next(x for x in CIFT_SERPANTINLI_BOYLER_POZLARI if f"{x['hacim']} L | {x['poz']}" == _manuel_cift_label)
+                          _md1, _md2 = st.columns(2)
+                          with _md1:
+                              _manuel_alt_debi = st.number_input(
+                                  "Alt serpantin debisi [L/h]", min_value=0.0,
+                                  step=10.0, format="%.0f", key=_manuel_alt_debi_key,
+                              )
+                          with _md2:
+                              _manuel_ust_debi = st.number_input(
+                                  "Üst serpantin debisi [L/h]", min_value=0.0,
+                                  step=10.0, format="%.0f", key=_manuel_ust_debi_key,
+                              )
+                          _cift_poz = _manuel_cift_poz
+                          _cift_alt_debi = float(_manuel_alt_debi)
+                          _cift_ust_debi = float(_manuel_ust_debi)
+                          _cift_yeterli = (
+                              float(_cift_poz['hacim']) >= float(_cift_gerekli_hacim)
+                              and _cift_alt_debi >= float(_cift_gerekli_debi)
+                              and _cift_alt_debi <= float(_cift_poz['alt_debi'])
+                              and _cift_ust_debi <= float(_cift_poz['ust_debi'])
+                          )
+                      else:
+                          _cift_poz = _otomatik_cift_poz
+                          _cift_alt_debi = float(_cift_poz['alt_debi'])
+                          _cift_ust_debi = float(_cift_poz['ust_debi'])
+                          _cift_yeterli = _cift_otomatik_yeterli
+                          st.info(
+                              f"Otomatik seçim: **{_cift_poz['hacim']} L** | "
+                              f"Alt serpantin: **{_cift_poz['alt_debi']} L/h** | "
+                              f"Üst serpantin: **{_cift_poz['ust_debi']} L/h**"
+                          )
+
                       _cift_sonuc = {
                           "tip": _tip_adi, "adet": int(_boyler_adet),
                           "poz": _cift_poz["poz"], "hacim": int(_cift_poz["hacim"]),
-                          "alt_debi": int(_cift_poz["alt_debi"]), "ust_debi": int(_cift_poz["ust_debi"]),
+                          "alt_debi": _cift_alt_debi, "ust_debi": _cift_ust_debi,
+                          "poz_alt_debi": int(_cift_poz["alt_debi"]),
+                          "poz_ust_debi": int(_cift_poz["ust_debi"]),
+                          "toplam_hacim": int(_cift_poz["hacim"]) * int(_boyler_adet),
+                          "manuel_secim": bool(_manuel_secim),
                           "gerekli_hacim_birim": _cift_gerekli_hacim,
-                          "gerekli_debi_birim": _cift_gerekli_debi, "poz_yeterli": _cift_yeterli,
+                          "gerekli_debi_birim": _cift_gerekli_debi, "poz_yeterli": bool(_cift_yeterli),
                           "gunes_rejimi": _gunes_rejim,
                       }
                       st.session_state["boyler_cift_secim_sonucu_v66"] = _cift_sonuc
-                      st.markdown("**Otomatik Çift Serpantinli Boyler Seçimi**")
+                      st.markdown("**Boyler Seçim Sonucu**")
                       _c1, _c2, _c3, _c4, _c5 = st.columns(5)
                       with _c1: st.metric("Adet", int(_boyler_adet))
-                      with _c2: st.metric("Boyler hacmi", f"{_cift_poz['hacim']} L")
-                      with _c3: st.metric("Alt serpantin", f"{_cift_poz['alt_debi']} L/h")
-                      with _c4: st.metric("Üst serpantin", f"{_cift_poz['ust_debi']} L/h")
+                      with _c2: st.metric("Boyler kapasitesi", f"{_cift_poz['hacim']} L")
+                      with _c3: st.metric("Alt serpantin", f"{_cift_alt_debi:.0f} L/h")
+                      with _c4: st.metric("Üst serpantin", f"{_cift_ust_debi:.0f} L/h")
                       with _c5: st.metric("Cihaz Poz No", _cift_poz["poz"])
                       st.success(
                           f"Seçilen Cihaz Poz No: **{_cift_poz['poz']}** | "
-                          f"Boyler: **{_cift_poz['hacim']} L** | "
-                          f"Alt: **{_cift_poz['alt_debi']} L/h** | Üst: **{_cift_poz['ust_debi']} L/h**"
+                          f"Boyler: **{_cift_poz['hacim']} L/adet** | "
+                          f"Toplam kapasite: **{int(_cift_poz['hacim']) * int(_boyler_adet)} L** | "
+                          f"Alt: **{_cift_alt_debi:.0f} L/h** | Üst: **{_cift_ust_debi:.0f} L/h** | "
+                          f"Adet: **{int(_boyler_adet)}**"
                       )
                       st.caption(
-                          f"Her boyler için gerekli hacim: {_cift_gerekli_hacim:.0f} L | "
-                          f"Toplam gerekli serpantin debisi: {_cift_gerekli_debi:.0f} L/h"
+                          f"Her boyler için hesaplanan hacim: {_cift_gerekli_hacim:.0f} L | "
+                          f"Hesaplanan serpantin debisi: {_cift_gerekli_debi:.0f} L/h"
                       )
                       if not _cift_yeterli:
-                          st.warning("Hesaplanan gereksinim 25.175.1714 pozunun sınırlarını aşıyor; özel ürün seçimi gerekir.")
-  
+                          st.warning(
+                              "Seçilen kapasite/debi hesaplanan ihtiyacı veya pozun katalog sınırlarını karşılamıyor. "
+                              "Manuel seçim korunmuştur; teknik uygunluğu kontrol edin."
+                          )
+
                   elif _tab_prefix == "plakali_esanjör":
                       # Plakalı eşanjör sistemi iki ekipmandan oluşur:
                       # 1) Akümülasyon tankı, 2) Plakalı eşanjör.
@@ -4641,41 +4763,6 @@ with _t_sihhi:
                           "mevcut proje kabulü olan 4 mSS uygulanır."
                       )
   
-                  # Seçim yöntemi / manuel alanı:
-                  # kullanıcı tarafından verilecek kapasite ve ürün tabloları
-                  # üzerinden bu alanlara bağlanacaktır.
-                  _secim_key = f"boyler_secim_{_tab_prefix}_v56"
-                  _manuel_key = f"boyler_manuel_kapasite_{_tab_prefix}_v56"
-  
-                  st.markdown("**Seçim**")
-                  _secim_modu = st.radio(
-                      "Seçim yöntemi",
-                      ["Otomatik hesaplanan değeri kullan", "Manuel seçim"],
-                      horizontal=True,
-                      key=_secim_key,
-                  )
-  
-                  if _secim_modu == "Otomatik hesaplanan değeri kullan":
-                      st.info(
-                          f"Önerilen hesap değeri: **{secilen_boyler_hacmi} L** "
-                          f"({secilen_boyler_hacmi / 1000:.2f} m³). "
-                          "Ürün/poz tablosu eklendiğinde en uygun ürün otomatik seçilecektir."
-                      )
-                  else:
-                      st.number_input(
-                          "Manuel seçilecek kapasite [L]",
-                          min_value=0.0,
-                          value=float(secilen_boyler_hacmi),
-                          step=50.0,
-                          key=_manuel_key,
-                      )
-  
-                  st.caption(
-                      "Tek serpantinli boyler poz seçimi 25.175.1601–25.175.1613 "
-                      "aralığındaki hacim ve 80/60 °C sıcak su debisi değerlerine göre "
-                      "otomatik yapılır. Çift serpantinli boyler ve plakalı eşanjör "
-                      "tabloları ayrı poz verileri tanımlandığında aynı mantıkla bağlanacaktır."
-                  )
   
   
           # Rapor için yalnızca kullanılan satırları sakla; kaynakta olmayan Engelli satırı da kullanıcı değer girdiyse aktarılır.
