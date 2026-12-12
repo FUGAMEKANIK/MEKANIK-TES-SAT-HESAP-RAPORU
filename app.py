@@ -445,6 +445,7 @@ def _proje_widget_anahtari_mi(anahtar):
     if (
         anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS
         or anahtar.startswith("mahal_excel_yukle_widget_v")
+        or anahtar.startswith("mahal_excel_kaldir_")
         or anahtar == "mahal_excel_uploader_version"
     ):
         return True
