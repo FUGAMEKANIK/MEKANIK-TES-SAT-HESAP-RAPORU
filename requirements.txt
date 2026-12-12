@@ -3,3 +3,4 @@ python-docx
 matplotlib
 pandas
 requests
+xlrd>=2.0.1
