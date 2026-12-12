@@ -4381,30 +4381,67 @@ with _t_sihhi:
                       _otomatik_label = f"{_otomatik_poz['hacim']} L | {_otomatik_poz['poz']}"
                       if st.session_state.get(_manuel_hacim_key) not in _kapasite_secenekleri:
                           st.session_state[_manuel_hacim_key] = _otomatik_label
-                      if _manuel_debi_key not in st.session_state:
-                          st.session_state[_manuel_debi_key] = float(_otomatik_max_debi)
 
                       if _manuel_secim:
                           st.markdown("**Manuel Boyler Bilgileri**")
-                          _m1, _m2 = st.columns(2)
-                          with _m1:
-                              _manuel_kapasite_label = st.selectbox(
-                                  "Boyler kapasitesi / Cihaz Poz No",
-                                  _kapasite_secenekleri,
-                                  key=_manuel_hacim_key,
-                              )
-                          _manuel_kapasite_poz = next(x for x in TEK_SERPANTINLI_BOYLER_POZLARI if f"{x['hacim']} L | {x['poz']}" == _manuel_kapasite_label)
-                          _manuel_min_debi, _manuel_max_debi = _boyler_debi_alanlari(_manuel_kapasite_poz, _debi_rejimi)
-                          # Manuel debi alanı kapasite/rejim değiştiğinde kullanıcı değerini
-                          # korur; aralık dışındaysa uyarı verilir, değer otomatik ezilmez.
-                          with _m2:
+                          _manuel_kapasite_label = st.selectbox(
+                              "Boyler kapasitesi / Cihaz Poz No",
+                              _kapasite_secenekleri,
+                              key=_manuel_hacim_key,
+                          )
+                          _manuel_kapasite_poz = next(
+                              x for x in TEK_SERPANTINLI_BOYLER_POZLARI
+                              if f"{x['hacim']} L | {x['poz']}" == _manuel_kapasite_label
+                          )
+                          _manuel_min_debi, _manuel_max_debi = _boyler_debi_alanlari(
+                              _manuel_kapasite_poz, _debi_rejimi
+                          )
+
+                          # Kapasite veya sekonder rejim değişince manuel girişin
+                          # başlangıç değeri yeni seçilen boylerin maksimum debisine döner.
+                          # Kullanıcı aynı kapasite/rejim üzerinde elle değiştirdiyse korunur.
+                          _manuel_debi_imza_key = "boyler_manuel_debi_imza_tek_v102"
+                          _yeni_debi_imzasi = (
+                              str(_manuel_kapasite_poz["poz"]),
+                              str(_debi_rejimi),
+                              float(_manuel_min_debi),
+                              float(_manuel_max_debi),
+                          )
+                          if (
+                              _manuel_debi_key not in st.session_state
+                              or st.session_state.get(_manuel_debi_imza_key) != _yeni_debi_imzasi
+                          ):
+                              st.session_state[_manuel_debi_key] = float(_manuel_max_debi)
+                              st.session_state[_manuel_debi_imza_key] = _yeni_debi_imzasi
+
+                          # Yatay seçim, iki sekme gibi çalışır: otomatikte katalog
+                          # min./maks. değerleri gösterilir; manuelde debi değiştirilebilir.
+                          _debi_giris_modu = st.radio(
+                              "Boyler debisi",
+                              ["Otomatik Debi", "Manuel Debi"],
+                              horizontal=True,
+                              key="boyler_debi_giris_modu_tek_v102",
+                          )
+                          if _debi_giris_modu == "Otomatik Debi":
+                              _d1, _d2 = st.columns(2)
+                              with _d1:
+                                  st.metric("Minimum debi", f"{_manuel_min_debi:.0f} L/h")
+                              with _d2:
+                                  st.metric("Maksimum debi", f"{_manuel_max_debi:.0f} L/h")
+                              _secim_debisi = float(_manuel_max_debi)
+                          else:
                               _manuel_debi = st.number_input(
                                   "Boyler debisi [L/h]",
                                   min_value=0.0, step=10.0, format="%.0f",
                                   key=_manuel_debi_key,
                               )
+                              st.caption(
+                                  f"Seçilen kapasitenin izin verilen debi aralığı: "
+                                  f"{_manuel_min_debi:.0f}–{_manuel_max_debi:.0f} L/h"
+                              )
+                              _secim_debisi = float(_manuel_debi)
+
                           _secim_pozu = _manuel_kapasite_poz
-                          _secim_debisi = float(_manuel_debi)
                           _secim_min_debi, _secim_max_debi = _manuel_min_debi, _manuel_max_debi
                           _poz_yeterli = (
                               float(_secim_pozu['hacim']) >= float(_gerekli_hacim_birim)
@@ -4435,6 +4472,10 @@ with _t_sihhi:
                           "debi": float(_secim_debisi),
                           "debi_min": float(_secim_min_debi), "debi_max": float(_secim_max_debi),
                           "debi_rejimi": _debi_rejimi,
+                          "debi_giris_modu": (
+                              st.session_state.get("boyler_debi_giris_modu_tek_v102", "Otomatik Debi")
+                              if _manuel_secim else "Otomatik Debi"
+                          ),
                           # Eski rapor/cihaz aktarım anahtarlarıyla uyumluluk korunur.
                           "poz_katalog_debisi": int(_secim_max_debi),
                           "toplam_hacim": int(_secim_pozu["hacim"]) * int(_boyler_adet),
