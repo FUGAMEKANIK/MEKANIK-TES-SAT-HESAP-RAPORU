@@ -1160,7 +1160,7 @@ psp_parametreleri = globals().get("psp_parametreleri", {})
 # PROJE KONTROL PANELİ
 # ---------------------------------------------------------------------------
 def _mahal_excel_temizle_callback():
-    for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v1"):
+    for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v2"):
         st.session_state.pop(_k, None)
 
 with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
@@ -1179,7 +1179,7 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
     _mahal_excel_yuklenen = st.file_uploader(
         "Mahal No ve Mahal Adı sütunlarını içeren Excel dosyası",
         type=["xlsx", "xls"],
-        key="mahal_excel_yukle_widget_v1",
+        key="mahal_excel_yukle_widget_v2",
         help="Yüklediğiniz Excel'deki Mahal No ve Mahal Adı bilgileri hesap raporunun Genel Bilgiler bölümüne otomatik eklenir.",
     )
     if _mahal_excel_yuklenen is not None:
