@@ -363,43 +363,52 @@ if _rapor_olustur_sidebar:
                   _s = "".join(_c for _c in _mahal_ud.normalize("NFKD", _s) if not _mahal_ud.combining(_c))
                   return " ".join(_s.split())
 
+              # Mahal Excel program çıktısında Kat bilgisi F sütunundadır.
+              # Başlık satırı bulununca Mahal No/Adı başlıkları doğrulanır;
+              # Kat başlığı yoksa da kullanıcının belirttiği F sütunu kullanılır.
               _mahal_baslik_satiri = None
-              _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = 0, 1, None
+              _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = 0, 1, 5
               for _ri, _rr in _mahal_df.iterrows():
                   _h = [_mahal_norm(_x) for _x in _rr.tolist()]
                   _ni = next((i for i,x in enumerate(_h) if "mahal" in x and "no" in x), None)
                   _ai = next((i for i,x in enumerate(_h) if "mahal" in x and ("ad" in x or "adi" in x)), None)
                   _ki = next((i for i,x in enumerate(_h) if x == "kat" or x.startswith("kat ")), None)
                   if _ni is not None and _ai is not None:
-                      _mahal_baslik_satiri, _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = _ri, _ni, _ai, _ki
+                      _mahal_baslik_satiri = _ri
+                      _mahal_no_sutun, _mahal_ad_sutun = _ni, _ai
+                      _mahal_kat_sutun = _ki if _ki is not None else 5
                       break
 
               def _kat_sirasi_ve_adi(_raw):
-                  _v = str(_raw or "").strip()
-                  _n = _mahal_norm(_v)
-                  if _n in {"", "nan", "none"}:
+                  # F sütunundaki değer: -2/-1 bodrum, 0 zemin, 1 ve üzeri kat.
+                  if _raw is None or _mahal_norm(_raw) in {"", "nan", "none"}:
                       return (999, "KAT BİLGİSİ BELİRTİLMEMİŞ")
+                  _v = str(_raw).strip()
+                  _n = _mahal_norm(_v)
                   try:
                       _f = float(_v.replace(",", "."))
                       _k = int(_f)
+                      if abs(_f - _k) > 1e-9:
+                          raise ValueError("Kat değeri tam sayı olmalıdır")
                       if _k < 0:
-                          return (_k, f"-{abs(_k)}.BODRUM KAT")
+                          # Görsel tire başlık yazılırken bir kez eklenecek.
+                          return (_k, f"{abs(_k)}.BODRUM KAT")
                       if _k == 0:
                           return (0, "ZEMİN KAT")
                       return (_k, f"{_k}.KAT")
                   except Exception:
                       if "bodrum" in _n:
                           import re as _re
-                          _m = _re.search(r"-?\d+", _v)
-                          _k = -abs(int(_m.group())) if _m else -1
-                          return (_k, f"-{abs(_k)}.BODRUM KAT")
+                          _m = _re.search(r"\\d+", _v)
+                          _k = int(_m.group()) if _m else 1
+                          return (-_k, f"{_k}.BODRUM KAT")
                       if "zemin" in _n:
                           return (0, "ZEMİN KAT")
                       import re as _re
-                      _m = _re.search(r"-?\d+", _v)
+                      _m = _re.search(r"\\d+", _v)
                       if _m:
                           _k = int(_m.group())
-                          return (_k, f"{_k}.KAT" if _k > 0 else f"-{abs(_k)}.BODRUM KAT")
+                          return (_k, f"{_k}.KAT")
                       return (999, _v.upper())
 
               _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
