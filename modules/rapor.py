@@ -357,26 +357,22 @@ if _rapor_olustur_sidebar:
           try:
               import unicodedata as _mahal_ud
               _mahal_dosya_adi = str(st.session_state.get("_mahal_excel_adi_v1", "")).lower()
-              try:
-                  _mahal_df = pd.read_excel(io.BytesIO(_mahal_excel_bytes), header=None, dtype=str)
-              except Exception:
-                  # .xls desteği için ortamda LibreOffice varsa geçici olarak .xlsx'e çevir.
-                  if _mahal_dosya_adi.endswith(".xls") and not _mahal_dosya_adi.endswith(".xlsx"):
-                      import tempfile as _mahal_tempfile
-                      import subprocess as _mahal_subprocess
-                      with _mahal_tempfile.TemporaryDirectory() as _mahal_tmp:
-                          _mahal_xls = Path(_mahal_tmp) / "mahal_listesi.xls"
-                          _mahal_xls.write_bytes(_mahal_excel_bytes)
-                          _mahal_donusum = _mahal_subprocess.run(
-                              ["libreoffice", "--headless", "--convert-to", "xlsx", "--outdir", _mahal_tmp, str(_mahal_xls)],
-                              capture_output=True, text=True, timeout=30,
-                          )
-                          _mahal_xlsx = Path(_mahal_tmp) / "mahal_listesi.xlsx"
-                          if _mahal_donusum.returncode != 0 or not _mahal_xlsx.exists():
-                              raise RuntimeError(".xls dosyası okunamadı. Excel dosyasını .xlsx biçiminde kaydedip yeniden yükleyin.")
-                          _mahal_df = pd.read_excel(_mahal_xlsx, header=None, dtype=str)
-                  else:
-                      raise
+              # Kullanıcının kendi program çıktısı olan eski Excel biçimi (.xls)
+              # doğrudan xlrd motoruyla okunur; dosya dönüştürülmez ve biçimi değişmez.
+              if _mahal_dosya_adi.endswith(".xls") and not _mahal_dosya_adi.endswith(".xlsx"):
+                  _mahal_df = pd.read_excel(
+                      io.BytesIO(_mahal_excel_bytes),
+                      header=None,
+                      dtype=str,
+                      engine="xlrd",
+                  )
+              else:
+                  _mahal_df = pd.read_excel(
+                      io.BytesIO(_mahal_excel_bytes),
+                      header=None,
+                      dtype=str,
+                      engine="openpyxl",
+                  )
 
               def _mahal_norm(_v):
                   _s = str(_v or "").strip().casefold()
