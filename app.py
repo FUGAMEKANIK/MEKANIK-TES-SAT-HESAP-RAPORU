@@ -1159,6 +1159,10 @@ psp_parametreleri = globals().get("psp_parametreleri", {})
 # ---------------------------------------------------------------------------
 # PROJE KONTROL PANELİ
 # ---------------------------------------------------------------------------
+def _mahal_excel_temizle_callback():
+    for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v1"):
+        st.session_state.pop(_k, None)
+
 with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
     st.button(
         "🆕 Yeni Proje",
@@ -1170,6 +1174,31 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
 
     st.markdown("---")
     st.markdown("### 📄 RAPOR OLUŞTURMA")
+
+    st.markdown("**📋 Mahal Listesi Excel Yükle**")
+    _mahal_excel_yuklenen = st.file_uploader(
+        "Mahal No ve Mahal Adı sütunlarını içeren Excel dosyası",
+        type=["xlsx", "xls"],
+        key="mahal_excel_yukle_widget_v1",
+        help="Yüklediğiniz Excel'deki Mahal No ve Mahal Adı bilgileri hesap raporunun Genel Bilgiler bölümüne otomatik eklenir.",
+    )
+    if _mahal_excel_yuklenen is not None:
+        st.session_state["_mahal_excel_bytes_v1"] = _mahal_excel_yuklenen.getvalue()
+        st.session_state["_mahal_excel_adi_v1"] = _mahal_excel_yuklenen.name
+        st.success(f"Mahal listesi yüklendi: {_mahal_excel_yuklenen.name}")
+    elif st.session_state.get("_mahal_excel_bytes_v1"):
+        st.caption(
+            "Kullanılacak mahal listesi: **"
+            + str(st.session_state.get("_mahal_excel_adi_v1", "Yüklenen Excel"))
+            + "**"
+        )
+    if st.session_state.get("_mahal_excel_bytes_v1"):
+        st.button(
+            "🗑️ Yüklenen mahal listesini kaldır",
+            key="mahal_excel_kaldir_v1",
+            use_container_width=True,
+            on_click=_mahal_excel_temizle_callback,
+        )
 
     _rapor_format = st.selectbox(
         "Çıktı formatı",
