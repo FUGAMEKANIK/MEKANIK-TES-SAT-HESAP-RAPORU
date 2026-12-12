@@ -342,9 +342,139 @@ if _rapor_olustur_sidebar:
           "tesisat sistem çözümleri tespit edilmiştir."
       )
       yapi_metni = (
-          f"Yapı {secilen_il} ili {secilen_ilce} ilçesinde inşa edilecektir."
+          f"Yapı {secilen_il} ili {secilen_ilce} ilçesinde inşa edilecektir. "
+          "Binada aşağıdaki mahaller bulunmaktadır."
       )
       doc.add_paragraph(yapi_metni)
+
+      # Mahal listesi, ana ekrandaki Excel yükleme alanından alınır.
+      # Kullanıcı her proje için kendi .xlsx / .xls dosyasını yükleyebilir.
+      # Excel içinde "Mahal No" ve "Mahal Adı" başlıkları aranır; başlıkların
+      # üstünde proje bilgileri veya boş satırlar bulunması sorun oluşturmaz.
+      _mahal_kayitlari = []
+      _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
+      if _mahal_excel_bytes:
+          try:
+              import unicodedata as _mahal_ud
+              _mahal_dosya_adi = str(st.session_state.get("_mahal_excel_adi_v1", "")).lower()
+              try:
+                  _mahal_df = pd.read_excel(io.BytesIO(_mahal_excel_bytes), header=None, dtype=str)
+              except Exception:
+                  # .xls desteği için ortamda LibreOffice varsa geçici olarak .xlsx'e çevir.
+                  if _mahal_dosya_adi.endswith(".xls") and not _mahal_dosya_adi.endswith(".xlsx"):
+                      import tempfile as _mahal_tempfile
+                      import subprocess as _mahal_subprocess
+                      with _mahal_tempfile.TemporaryDirectory() as _mahal_tmp:
+                          _mahal_xls = Path(_mahal_tmp) / "mahal_listesi.xls"
+                          _mahal_xls.write_bytes(_mahal_excel_bytes)
+                          _mahal_donusum = _mahal_subprocess.run(
+                              ["libreoffice", "--headless", "--convert-to", "xlsx", "--outdir", _mahal_tmp, str(_mahal_xls)],
+                              capture_output=True, text=True, timeout=30,
+                          )
+                          _mahal_xlsx = Path(_mahal_tmp) / "mahal_listesi.xlsx"
+                          if _mahal_donusum.returncode != 0 or not _mahal_xlsx.exists():
+                              raise RuntimeError(".xls dosyası okunamadı. Excel dosyasını .xlsx biçiminde kaydedip yeniden yükleyin.")
+                          _mahal_df = pd.read_excel(_mahal_xlsx, header=None, dtype=str)
+                  else:
+                      raise
+
+              def _mahal_norm(_v):
+                  _s = str(_v or "").strip().casefold()
+                  _s = _s.replace("ý", "i").replace("þ", "s").replace("ð", "g")
+                  _s = "".join(
+                      _c for _c in _mahal_ud.normalize("NFKD", _s)
+                      if not _mahal_ud.combining(_c)
+                  )
+                  return " ".join(_s.split())
+
+              _mahal_baslik_satiri = None
+              _mahal_no_sutun = 0
+              _mahal_ad_sutun = 1
+              for _ri, _rr in _mahal_df.iterrows():
+                  _hucre_normlari = [_mahal_norm(_x) for _x in _rr.tolist()]
+                  _no_idx = next((i for i, x in enumerate(_hucre_normlari) if "mahal" in x and "no" in x), None)
+                  _ad_idx = next((i for i, x in enumerate(_hucre_normlari) if "mahal" in x and ("ad" in x or "adi" in x)), None)
+                  if _no_idx is not None and _ad_idx is not None:
+                      _mahal_baslik_satiri = _ri
+                      _mahal_no_sutun = _no_idx
+                      _mahal_ad_sutun = _ad_idx
+                      break
+
+              _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
+              for _, _mr in _mahal_df.iloc[_veri_baslangic:].iterrows():
+                  if max(_mahal_no_sutun, _mahal_ad_sutun) >= len(_mr):
+                      continue
+                  _mn = str(_mr.iloc[_mahal_no_sutun] or "").strip()
+                  _ma = str(_mr.iloc[_mahal_ad_sutun] or "").strip()
+                  # Eski .xls dosyalarında Türkçe karakterler Windows-1254
+                  # karşılıklarıyla çözümlenmiş gelebilir; raporda düzelt.
+                  _turkce_eski_kodlama = {
+                      "Ý": "İ", "ý": "ı", "Þ": "Ş", "þ": "ş",
+                      "Ð": "Ğ", "ð": "ğ",
+                  }
+                  for _eski_karakter, _yeni_karakter in _turkce_eski_kodlama.items():
+                      _mn = _mn.replace(_eski_karakter, _yeni_karakter)
+                      _ma = _ma.replace(_eski_karakter, _yeni_karakter)
+                  _mn_norm = _mahal_norm(_mn)
+                  _ma_norm = _mahal_norm(_ma)
+                  if (
+                      _mn and _ma
+                      and _mn_norm not in {"nan", "mahal no"}
+                      and _ma_norm not in {"nan", "mahal adi"}
+                  ):
+                      _mahal_kayitlari.append((_mn, _ma))
+          except Exception as _mahal_excel_hata:
+              _mahal_dosya_adi = st.session_state.get("_mahal_excel_adi_v1", "yüklenen Excel")
+              st.warning(
+                  f"'{_mahal_dosya_adi}' mahal listesi okunamadı: {_mahal_excel_hata}. "
+                  "Excel dosyasını .xlsx olarak kaydedip yeniden yükleyebilirsiniz."
+              )
+      else:
+          st.info("Mahal listesini rapora eklemek için sol menüden Mahal Listesi Excel dosyasını yükleyin.")
+
+      if _mahal_kayitlari:
+          _sol_adet = (_mahal_kayitlari.__len__() + 1) // 2
+          _sol_mahal = _mahal_kayitlari[:_sol_adet]
+          _sag_mahal = _mahal_kayitlari[_sol_adet:]
+          _mahal_tablo = doc.add_table(rows=max(len(_sol_mahal), len(_sag_mahal)), cols=4)
+          _mahal_tablo.autofit = False
+          _mahal_genislikler = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
+          for _satir_no, _satir in enumerate(_mahal_tablo.rows):
+              for _hucre_no, _hucre in enumerate(_satir.cells):
+                  _hucre.width = _mahal_genislikler[_hucre_no]
+                  _hucre.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                  _hucre.text = ""
+                  _hucre.paragraphs[0].paragraph_format.space_before = Pt(0)
+                  _hucre.paragraphs[0].paragraph_format.space_after = Pt(0)
+                  _hucre.paragraphs[0].paragraph_format.line_spacing = 1.0
+              _degerler = (
+                  _sol_mahal[_satir_no] if _satir_no < len(_sol_mahal) else ("", "")
+              ) + (
+                  _sag_mahal[_satir_no] if _satir_no < len(_sag_mahal) else ("", "")
+              )
+              for _hucre_no, _deger in enumerate(_degerler):
+                  _hucre = _satir.cells[_hucre_no]
+                  _hucre.text = str(_deger)
+                  for _par in _hucre.paragraphs:
+                      _par.paragraph_format.space_before = Pt(0)
+                      _par.paragraph_format.space_after = Pt(0)
+                      _par.paragraph_format.line_spacing = 1.0
+                      for _run in _par.runs:
+                          _run.font.name = "Times New Roman"
+                          _run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
+                          _run.font.size = Pt(9)
+              _satir.height = Pt(12)
+          # Word tablo kenarlıklarını kaldır; görseldeki sade liste görünümü korunur.
+          _tbl_pr = _mahal_tablo._tbl.tblPr
+          _borders = OxmlElement("w:tblBorders")
+          for _kenar in ("top", "left", "bottom", "right", "insideH", "insideV"):
+              _el = OxmlElement(f"w:{_kenar}")
+              _el.set(qn("w:val"), "nil")
+              _borders.append(_el)
+          _tbl_pr.append(_borders)
+      else:
+          st.warning("Yüklenen Excel içinde Mahal No / Mahal Adı kaydı bulunamadı. Mahal listesi rapora eklenmedi.")
+  
   
       if bolum_2_aktif:
               # --- 2. UYGULANACAK STANDART VE YÖNETMELİKLER ---
