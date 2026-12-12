@@ -347,131 +347,126 @@ if _rapor_olustur_sidebar:
       )
       doc.add_paragraph(yapi_metni)
 
-      # Mahal listesi, ana ekrandaki Excel yükleme alanından alınır.
-      # Kullanıcı her proje için kendi .xlsx / .xls dosyasını yükleyebilir.
-      # Excel içinde "Mahal No" ve "Mahal Adı" başlıkları aranır; başlıkların
-      # üstünde proje bilgileri veya boş satırlar bulunması sorun oluşturmaz.
+      # Mahal listesi Excel'den Mahal No, Mahal Adı ve Kat sütunlarıyla okunur.
       _mahal_kayitlari = []
       _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
       if _mahal_excel_bytes:
           try:
               import unicodedata as _mahal_ud
               _mahal_dosya_adi = str(st.session_state.get("_mahal_excel_adi_v1", "")).lower()
-              # Kullanıcının kendi program çıktısı olan eski Excel biçimi (.xls)
-              # doğrudan xlrd motoruyla okunur; dosya dönüştürülmez ve biçimi değişmez.
-              if _mahal_dosya_adi.endswith(".xls") and not _mahal_dosya_adi.endswith(".xlsx"):
-                  _mahal_df = pd.read_excel(
-                      io.BytesIO(_mahal_excel_bytes),
-                      header=None,
-                      dtype=str,
-                      engine="xlrd",
-                  )
-              else:
-                  _mahal_df = pd.read_excel(
-                      io.BytesIO(_mahal_excel_bytes),
-                      header=None,
-                      dtype=str,
-                      engine="openpyxl",
-                  )
+              _mahal_engine = "xlrd" if _mahal_dosya_adi.endswith(".xls") and not _mahal_dosya_adi.endswith(".xlsx") else "openpyxl"
+              _mahal_df = pd.read_excel(io.BytesIO(_mahal_excel_bytes), header=None, dtype=str, engine=_mahal_engine)
 
               def _mahal_norm(_v):
                   _s = str(_v or "").strip().casefold()
                   _s = _s.replace("ý", "i").replace("þ", "s").replace("ð", "g")
-                  _s = "".join(
-                      _c for _c in _mahal_ud.normalize("NFKD", _s)
-                      if not _mahal_ud.combining(_c)
-                  )
+                  _s = "".join(_c for _c in _mahal_ud.normalize("NFKD", _s) if not _mahal_ud.combining(_c))
                   return " ".join(_s.split())
 
               _mahal_baslik_satiri = None
-              _mahal_no_sutun = 0
-              _mahal_ad_sutun = 1
+              _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = 0, 1, None
               for _ri, _rr in _mahal_df.iterrows():
-                  _hucre_normlari = [_mahal_norm(_x) for _x in _rr.tolist()]
-                  _no_idx = next((i for i, x in enumerate(_hucre_normlari) if "mahal" in x and "no" in x), None)
-                  _ad_idx = next((i for i, x in enumerate(_hucre_normlari) if "mahal" in x and ("ad" in x or "adi" in x)), None)
-                  if _no_idx is not None and _ad_idx is not None:
-                      _mahal_baslik_satiri = _ri
-                      _mahal_no_sutun = _no_idx
-                      _mahal_ad_sutun = _ad_idx
+                  _h = [_mahal_norm(_x) for _x in _rr.tolist()]
+                  _ni = next((i for i,x in enumerate(_h) if "mahal" in x and "no" in x), None)
+                  _ai = next((i for i,x in enumerate(_h) if "mahal" in x and ("ad" in x or "adi" in x)), None)
+                  _ki = next((i for i,x in enumerate(_h) if x == "kat" or x.startswith("kat ")), None)
+                  if _ni is not None and _ai is not None:
+                      _mahal_baslik_satiri, _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = _ri, _ni, _ai, _ki
                       break
+
+              def _kat_sirasi_ve_adi(_raw):
+                  _v = str(_raw or "").strip()
+                  _n = _mahal_norm(_v)
+                  if _n in {"", "nan", "none"}:
+                      return (999, "KAT BİLGİSİ BELİRTİLMEMİŞ")
+                  try:
+                      _f = float(_v.replace(",", "."))
+                      _k = int(_f)
+                      if _k < 0:
+                          return (_k, f"-{abs(_k)}.BODRUM KAT")
+                      if _k == 0:
+                          return (0, "ZEMİN KAT")
+                      return (_k, f"{_k}.KAT")
+                  except Exception:
+                      if "bodrum" in _n:
+                          import re as _re
+                          _m = _re.search(r"-?\d+", _v)
+                          _k = -abs(int(_m.group())) if _m else -1
+                          return (_k, f"-{abs(_k)}.BODRUM KAT")
+                      if "zemin" in _n:
+                          return (0, "ZEMİN KAT")
+                      import re as _re
+                      _m = _re.search(r"-?\d+", _v)
+                      if _m:
+                          _k = int(_m.group())
+                          return (_k, f"{_k}.KAT" if _k > 0 else f"-{abs(_k)}.BODRUM KAT")
+                      return (999, _v.upper())
 
               _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
               for _, _mr in _mahal_df.iloc[_veri_baslangic:].iterrows():
                   if max(_mahal_no_sutun, _mahal_ad_sutun) >= len(_mr):
                       continue
-                  _mn = str(_mr.iloc[_mahal_no_sutun] or "").strip()
-                  _ma = str(_mr.iloc[_mahal_ad_sutun] or "").strip()
-                  # Eski .xls dosyalarında Türkçe karakterler Windows-1254
-                  # karşılıklarıyla çözümlenmiş gelebilir; raporda düzelt.
-                  _turkce_eski_kodlama = {
-                      "Ý": "İ", "ý": "ı", "Þ": "Ş", "þ": "ş",
-                      "Ð": "Ğ", "ð": "ğ",
-                  }
-                  for _eski_karakter, _yeni_karakter in _turkce_eski_kodlama.items():
-                      _mn = _mn.replace(_eski_karakter, _yeni_karakter)
-                      _ma = _ma.replace(_eski_karakter, _yeni_karakter)
-                  _mn_norm = _mahal_norm(_mn)
-                  _ma_norm = _mahal_norm(_ma)
-                  if (
-                      _mn and _ma
-                      and _mn_norm not in {"nan", "mahal no"}
-                      and _ma_norm not in {"nan", "mahal adi"}
-                  ):
-                      _mahal_kayitlari.append((_mn, _ma))
+                  _mn, _ma = str(_mr.iloc[_mahal_no_sutun] or "").strip(), str(_mr.iloc[_mahal_ad_sutun] or "").strip()
+                  _mk = str(_mr.iloc[_mahal_kat_sutun] or "").strip() if _mahal_kat_sutun is not None and _mahal_kat_sutun < len(_mr) else ""
+                  _fix = {"Ý":"İ","ý":"ı","Þ":"Ş","þ":"ş","Ð":"Ğ","ð":"ğ"}
+                  for _a,_b in _fix.items():
+                      _mn, _ma, _mk = _mn.replace(_a,_b), _ma.replace(_a,_b), _mk.replace(_a,_b)
+                  if _mn and _ma and _mahal_norm(_mn) not in {"nan","mahal no"} and _mahal_norm(_ma) not in {"nan","mahal adi"}:
+                      _ks, _ka = _kat_sirasi_ve_adi(_mk)
+                      _mahal_kayitlari.append((_ks, _ka, _mn, _ma))
           except Exception as _mahal_excel_hata:
-              _mahal_dosya_adi = st.session_state.get("_mahal_excel_adi_v1", "yüklenen Excel")
-              st.warning(
-                  f"'{_mahal_dosya_adi}' mahal listesi okunamadı: {_mahal_excel_hata}. "
-                  "Excel dosyasını .xlsx olarak kaydedip yeniden yükleyebilirsiniz."
-              )
+              st.warning(f"Yüklenen mahal Excel dosyası okunamadı: {_mahal_excel_hata}")
       else:
-          st.info("Mahal listesini rapora eklemek için sol menüden Mahal Listesi Excel dosyasını yükleyin.")
+          st.info("Mahal listesini rapora eklemek için sol menüden Excel yükleyin.")
 
       if _mahal_kayitlari:
-          _sol_adet = (_mahal_kayitlari.__len__() + 1) // 2
-          _sol_mahal = _mahal_kayitlari[:_sol_adet]
-          _sag_mahal = _mahal_kayitlari[_sol_adet:]
-          _mahal_tablo = doc.add_table(rows=max(len(_sol_mahal), len(_sag_mahal)), cols=4)
-          _mahal_tablo.autofit = False
-          _mahal_genislikler = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
-          for _satir_no, _satir in enumerate(_mahal_tablo.rows):
-              for _hucre_no, _hucre in enumerate(_satir.cells):
-                  _hucre.width = _mahal_genislikler[_hucre_no]
-                  _hucre.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                  _hucre.text = ""
-                  _hucre.paragraphs[0].paragraph_format.space_before = Pt(0)
-                  _hucre.paragraphs[0].paragraph_format.space_after = Pt(0)
-                  _hucre.paragraphs[0].paragraph_format.line_spacing = 1.0
-              _degerler = (
-                  _sol_mahal[_satir_no] if _satir_no < len(_sol_mahal) else ("", "")
-              ) + (
-                  _sag_mahal[_satir_no] if _satir_no < len(_sag_mahal) else ("", "")
-              )
-              for _hucre_no, _deger in enumerate(_degerler):
-                  _hucre = _satir.cells[_hucre_no]
-                  _hucre.text = str(_deger)
-                  for _par in _hucre.paragraphs:
-                      _par.paragraph_format.space_before = Pt(0)
-                      _par.paragraph_format.space_after = Pt(0)
-                      _par.paragraph_format.line_spacing = 1.0
-                      for _run in _par.runs:
-                          _run.font.name = "Times New Roman"
-                          _run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
-                          _run.font.size = Pt(9)
-              _satir.height = Pt(12)
-          # Word tablo kenarlıklarını kaldır; görseldeki sade liste görünümü korunur.
-          _tbl_pr = _mahal_tablo._tbl.tblPr
-          _borders = OxmlElement("w:tblBorders")
-          for _kenar in ("top", "left", "bottom", "right", "insideH", "insideV"):
-              _el = OxmlElement(f"w:{_kenar}")
-              _el.set(qn("w:val"), "nil")
-              _borders.append(_el)
-          _tbl_pr.append(_borders)
+          # Katlar bodrumdan yukarı doğru sıralanır: -2, -1, zemin, 1, 2...
+          _gruplar = {}
+          for _ks, _ka, _mn, _ma in _mahal_kayitlari:
+              _gruplar.setdefault((_ks, _ka), []).append((_mn, _ma))
+
+          for (_ks, _ka), _liste in sorted(_gruplar.items(), key=lambda x: x[0][0]):
+              _baslik = doc.add_paragraph()
+              _baslik.paragraph_format.space_before = Pt(10)
+              _baslik.paragraph_format.space_after = Pt(6)
+              _br = _baslik.add_run(f"-{_ka}")
+              _br.bold = True
+              _br.italic = True
+              _br.font.name = "Times New Roman"
+              _br._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
+              _br.font.size = Pt(11)
+
+              _nsol = (len(_liste)+1)//2
+              _sol, _sag = _liste[:_nsol], _liste[_nsol:]
+              _tab = doc.add_table(rows=max(len(_sol),len(_sag)), cols=4)
+              _tab.autofit = False
+              _gen = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
+              for _i,_row in enumerate(_tab.rows):
+                  for _j,_cell in enumerate(_row.cells):
+                      _cell.width = _gen[_j]
+                      _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                      _vals = (_sol[_i] if _i<len(_sol) else ("","")) + (_sag[_i] if _i<len(_sag) else ("",""))
+                      _cell.text = str(_vals[_j])
+                      for _par in _cell.paragraphs:
+                          _par.paragraph_format.space_before = Pt(0)
+                          _par.paragraph_format.space_after = Pt(0)
+                          _par.paragraph_format.line_spacing = 1.0
+                          for _run in _par.runs:
+                              _run.font.name = "Times New Roman"
+                              _run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
+                              _run.font.size = Pt(9)
+                  _row.height = Pt(12)
+              _pr = _tab._tbl.tblPr
+              _b = OxmlElement("w:tblBorders")
+              for _edge in ("top","left","bottom","right","insideH","insideV"):
+                  _e = OxmlElement(f"w:{_edge}")
+                  _e.set(qn("w:val"),"nil")
+                  _b.append(_e)
+              _pr.append(_b)
       else:
-          st.warning("Yüklenen Excel içinde Mahal No / Mahal Adı kaydı bulunamadı. Mahal listesi rapora eklenmedi.")
-  
-  
+          st.warning("Yüklenen Excel içinde mahal kaydı bulunamadı.")
+
+
       if bolum_2_aktif:
               # --- 2. UYGULANACAK STANDART VE YÖNETMELİKLER ---
               ana_baslik_ekle("2. UYGULANACAK STANDART VE YÖNETMELİKLER")
