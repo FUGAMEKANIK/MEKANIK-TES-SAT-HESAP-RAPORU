@@ -428,6 +428,9 @@ _PROJE_WIDGET_KAYDETME_DISI_KEYS = {
     "proje_dis_dosya_indir_v116", "proje_dis_dosya_ac_btn_v116",
     "proje_ac_sec_v116", "proje_dis_dosya_yukle_v116",
     "proje_yeni_btn_v119", "yeni_proje_btn_v118",
+    # Mahal Excel yükleyicisi Streamlit widget state'idir; proje JSON'una
+    # kaydedilmemeli ve eski projelerden session_state'e geri yüklenmemelidir.
+    "mahal_excel_yukle_widget_v1", "mahal_excel_yukle_widget_v2",
     # Ana bölüm toplu seçim / rapor üretim butonları
     "rapor_tumunu_sec_v92", "rapor_tumunu_kaldir_v92",
     "rapor_word_indir_v101",
