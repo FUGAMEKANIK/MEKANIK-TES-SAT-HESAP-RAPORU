@@ -428,9 +428,6 @@ _PROJE_WIDGET_KAYDETME_DISI_KEYS = {
     "proje_dis_dosya_indir_v116", "proje_dis_dosya_ac_btn_v116",
     "proje_ac_sec_v116", "proje_dis_dosya_yukle_v116",
     "proje_yeni_btn_v119", "yeni_proje_btn_v118",
-    # Mahal Excel yükleyicisi Streamlit widget state'idir; proje JSON'una
-    # kaydedilmemeli ve eski projelerden session_state'e geri yüklenmemelidir.
-    "mahal_excel_yukle_widget_v1", "mahal_excel_yukle_widget_v2",
     # Ana bölüm toplu seçim / rapor üretim butonları
     "rapor_tumunu_sec_v92", "rapor_tumunu_kaldir_v92",
     "rapor_word_indir_v101",
@@ -445,7 +442,7 @@ def _proje_widget_anahtari_mi(anahtar):
     çalışmak StreamlitValueAssignmentNotAllowedError üretir.
     """
     anahtar = str(anahtar)
-    if anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS:
+    if anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS or anahtar == "mahal_excel_yukle_widget_v1":
         return True
     if "_btn_" in anahtar or anahtar.endswith("_btn"):
         return True
@@ -524,6 +521,9 @@ def _proje_widget_anahtari_mi(anahtar):
 
 def _proje_degerini_temizle(deger):
     """Session State içindeki değerleri proje JSON'una güvenli biçimde dönüştürür."""
+    if isinstance(deger, (bytes, bytearray, memoryview)):
+        import base64 as _proje_base64
+        return {"__tip__": "bytes_base64", "data": _proje_base64.b64encode(bytes(deger)).decode("ascii")}
     if deger is None or isinstance(deger, (str, int, float, bool)):
         return deger
     if isinstance(deger, pd.DataFrame):
@@ -569,6 +569,9 @@ def _proje_ayarlarini_topla():
 
 def _proje_degerini_geri_yukle(deger):
     """Proje JSON'undaki özel veri tiplerini uygulama değerlerine dönüştürür."""
+    if isinstance(deger, dict) and deger.get("__tip__") == "bytes_base64":
+        import base64 as _proje_base64
+        return _proje_base64.b64decode(deger.get("data", ""))
     if isinstance(deger, dict) and deger.get("__tip__") == "pandas_dataframe":
         return pd.DataFrame(deger.get("records", []), columns=deger.get("columns"))
     if isinstance(deger, dict):
@@ -1162,11 +1165,8 @@ psp_parametreleri = globals().get("psp_parametreleri", {})
 # ---------------------------------------------------------------------------
 # PROJE KONTROL PANELİ
 # ---------------------------------------------------------------------------
-# Eski sürümden kalan uploader widget anahtarını yeni widget oluşturulmadan önce temizle.
-st.session_state.pop("mahal_excel_yukle_widget_v1", None)
-
 def _mahal_excel_temizle_callback():
-    for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v2"):
+    for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v1"):
         st.session_state.pop(_k, None)
 
 with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
@@ -1185,7 +1185,7 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
     _mahal_excel_yuklenen = st.file_uploader(
         "Mahal No ve Mahal Adı sütunlarını içeren Excel dosyası",
         type=["xlsx", "xls"],
-        key="mahal_excel_yukle_widget_v2",
+        key="mahal_excel_yukle_widget_v1",
         help="Yüklediğiniz Excel'deki Mahal No ve Mahal Adı bilgileri hesap raporunun Genel Bilgiler bölümüne otomatik eklenir.",
     )
     if _mahal_excel_yuklenen is not None:
