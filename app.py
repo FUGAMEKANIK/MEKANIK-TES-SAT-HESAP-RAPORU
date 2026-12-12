@@ -1159,6 +1159,9 @@ psp_parametreleri = globals().get("psp_parametreleri", {})
 # ---------------------------------------------------------------------------
 # PROJE KONTROL PANELİ
 # ---------------------------------------------------------------------------
+# Eski sürümden kalan uploader widget anahtarını yeni widget oluşturulmadan önce temizle.
+st.session_state.pop("mahal_excel_yukle_widget_v1", None)
+
 def _mahal_excel_temizle_callback():
     for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v2"):
         st.session_state.pop(_k, None)
