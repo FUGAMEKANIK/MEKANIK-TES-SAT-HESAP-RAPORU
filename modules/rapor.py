@@ -416,7 +416,9 @@ if _rapor_olustur_sidebar:
                   if max(_mahal_no_sutun, _mahal_ad_sutun) >= len(_mr):
                       continue
                   _mn, _ma = str(_mr.iloc[_mahal_no_sutun] or "").strip(), str(_mr.iloc[_mahal_ad_sutun] or "").strip()
-                  _mk = str(_mr.iloc[_mahal_kat_sutun] or "").strip() if _mahal_kat_sutun is not None and _mahal_kat_sutun < len(_mr) else ""
+                  # Kat hücresini sayısal türüyle koru. Özellikle 0 değeri
+                  # Python'da falsy olduğu için "or ''" ile boşaltılmamalı.
+                  _mk = _mr.iloc[_mahal_kat_sutun] if _mahal_kat_sutun is not None and _mahal_kat_sutun < len(_mr) else None
                   _fix = {"Ý":"İ","ý":"ı","Þ":"Ş","þ":"ş","Ð":"Ğ","ð":"ğ"}
                   for _a,_b in _fix.items():
                       _mn, _ma, _mk = _mn.replace(_a,_b), _ma.replace(_a,_b), _mk.replace(_a,_b)
@@ -438,7 +440,15 @@ if _rapor_olustur_sidebar:
               _baslik = doc.add_paragraph()
               _baslik.paragraph_format.space_before = Pt(10)
               _baslik.paragraph_format.space_after = Pt(6)
-              _br = _baslik.add_run(f"-{_ka}")
+              # Bodrum başlıkları -2./-1. BODRUM KAT,
+              # zemin -ZEMİN KAT, normal katlar 1. KAT / 2. KAT şeklinde yazılır.
+              if _ks < 0:
+                  _kat_baslik_gorunum = f"-{abs(_ks)}. BODRUM KAT"
+              elif _ks == 0:
+                  _kat_baslik_gorunum = "-ZEMİN KAT"
+              else:
+                  _kat_baslik_gorunum = f"{_ks}. KAT"
+              _br = _baslik.add_run(_kat_baslik_gorunum)
               _br.bold = True
               _br.italic = True
               _br.font.name = "Times New Roman"
