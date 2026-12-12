@@ -2145,6 +2145,21 @@ if _rapor_olustur_sidebar:
                   rapor_poz = _rapor_poz_kaydi["poz"]
                   rapor_hacim = int(_rapor_poz_kaydi["hacim"])
                   rapor_debi = int(_rapor_poz_kaydi.get("debi", _rapor_poz_kaydi.get("debi_80_60", 0)))
+                  # Tek serpantinli boylerin min./maks. debileri seçilen
+                  # kapasite ve kullanım sıcak suyu rejimine göre rapora aktarılır.
+                  _rapor_debi_rejimi = str(
+                      _rapor_poz_kaydi.get(
+                          "debi_rejimi",
+                          st.session_state.get("boyler_debi_rejimi_tek_v101", "10/60 °C"),
+                      )
+                  )
+                  if "debi_min" in _rapor_poz_kaydi and "debi_max" in _rapor_poz_kaydi:
+                      rapor_min_debi = float(_rapor_poz_kaydi["debi_min"])
+                      rapor_max_debi = float(_rapor_poz_kaydi["debi_max"])
+                  else:
+                      rapor_min_debi, rapor_max_debi = _boyler_debi_alanlari(
+                          _rapor_poz_kaydi, _rapor_debi_rejimi
+                      )
                   rapor_tip = (
                       "Tek Bakır Boru Serpantinli, Dik Tip, Gövdesi İzolasyonlu, "
                       "Elektrostatik Toz Boyalı ( TS EN 13445-3, TS EN 12897, TS 736 )"
@@ -2303,8 +2318,12 @@ if _rapor_olustur_sidebar:
                           ("Üst serpantin debisi", f"{rapor_ust_debi} lt/h"),
                       ])
                   else:
-                      # Tek serpantinli boylerde tek debi gösterilir.
-                      boyler_rapor_satirlari.append(("Boyler Debisi", f"{rapor_debi} lt/h"))
+                      # Tek serpantinli boylerde seçilen kapasiteye ait
+                      # minimum ve maksimum debi ayrı sonuç satırlarında gösterilir.
+                      boyler_rapor_satirlari.extend([
+                          ("Minimum Boyler Debisi", f"{rapor_min_debi:.0f} lt/h"),
+                          ("Maksimum Boyler Debisi", f"{rapor_max_debi:.0f} lt/h"),
+                      ])
                   if bool(st.session_state.get("boyler_poz_rapora_eklensin_v72", True)):
                       boyler_rapor_satirlari.append(("Cihaz Poz No", rapor_poz))
   
@@ -2321,7 +2340,11 @@ if _rapor_olustur_sidebar:
               kolon_genislikleri = [Inches(2.15), Inches(0.18), Inches(4.65)]
               kalin_etiketler = {
                   "Q BOYLER", "Adet", "Boyler hacmi",
-                  "Boyler Debisi", "Alt serpantin debisi", "Üst serpantin debisi", "Cihaz Poz No", "Q", "Primer Devre", "Seconder Devre", "Primer Devre Basınç Kaybı", "Seconder Devre Basınç Kaybı", "SICAK SU AKÜMÜLASYON TANKI", "Gerekli akümülasyon hacmi", "Tank hacmi"
+                  "Boyler Debisi", "Minimum Boyler Debisi", "Maksimum Boyler Debisi",
+                  "Alt serpantin debisi", "Üst serpantin debisi", "Cihaz Poz No", "Q",
+                  "Primer Devre", "Seconder Devre", "Primer Devre Basınç Kaybı",
+                  "Seconder Devre Basınç Kaybı", "SICAK SU AKÜMÜLASYON TANKI",
+                  "Gerekli akümülasyon hacmi", "Tank hacmi"
               }
   
               for satir_no, (etiket, deger) in enumerate(boyler_rapor_satirlari):
