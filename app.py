@@ -442,7 +442,11 @@ def _proje_widget_anahtari_mi(anahtar):
     çalışmak StreamlitValueAssignmentNotAllowedError üretir.
     """
     anahtar = str(anahtar)
-    if anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS or anahtar == "mahal_excel_yukle_widget_v1":
+    if (
+        anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS
+        or anahtar.startswith("mahal_excel_yukle_widget_v")
+        or anahtar == "mahal_excel_uploader_version"
+    ):
         return True
     if "_btn_" in anahtar or anahtar.endswith("_btn"):
         return True
@@ -1166,8 +1170,13 @@ psp_parametreleri = globals().get("psp_parametreleri", {})
 # PROJE KONTROL PANELİ
 # ---------------------------------------------------------------------------
 def _mahal_excel_temizle_callback():
-    for _k in ("_mahal_excel_bytes_v1", "_mahal_excel_adi_v1", "mahal_excel_yukle_widget_v1"):
-        st.session_state.pop(_k, None)
+    # Streamlit, callback içinde mevcut file_uploader widget anahtarının
+    # silinmesine izin vermez. Yükleyiciyi yeni bir anahtarla yeniden oluştur.
+    st.session_state.pop("_mahal_excel_bytes_v1", None)
+    st.session_state.pop("_mahal_excel_adi_v1", None)
+    st.session_state["mahal_excel_uploader_version"] = (
+        int(st.session_state.get("mahal_excel_uploader_version", 1)) + 1
+    )
 
 with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
     st.button(
@@ -1182,10 +1191,11 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
     st.markdown("### 📄 RAPOR OLUŞTURMA")
 
     st.markdown("**📋 Mahal Listesi Excel Yükle**")
+    _mahal_excel_uploader_version = int(st.session_state.get("mahal_excel_uploader_version", 1))
     _mahal_excel_yuklenen = st.file_uploader(
         "Mahal No ve Mahal Adı sütunlarını içeren Excel dosyası",
         type=["xlsx", "xls"],
-        key="mahal_excel_yukle_widget_v1",
+        key=f"mahal_excel_yukle_widget_v{_mahal_excel_uploader_version}",
         help="Yüklediğiniz Excel'deki Mahal No ve Mahal Adı bilgileri hesap raporunun Genel Bilgiler bölümüne otomatik eklenir.",
     )
     if _mahal_excel_yuklenen is not None:
