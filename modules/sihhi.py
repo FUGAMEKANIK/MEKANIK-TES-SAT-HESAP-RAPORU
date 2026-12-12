@@ -3926,16 +3926,20 @@ with _t_sihhi:
               )
               # Kullanıcının alt değeri üstteki hacimle senkronize edilsin.
               secilen_boyler_hacmi = int(round(boyler_ms))
-              boyler_ts_giris = st.number_input(
-                  "Sekonder giriş sıcaklığı (°C)",
-                  min_value=0.0, max_value=100.0, step=1.0, value=10.0,
-                  format="%.0f", key="boyler_ts_giris_v38"
+              # Excel boyler debi tablolarının kullanım suyu giriş sıcaklığı 10 °C'dir.
+              boyler_ts_giris = 10.0
+              st.metric("Sekonder giriş sıcaklığı", "10 °C")
+              # Kullanım sıcak suyu rejimi yalnızca sekonder tarafı etkiler.
+              # Kazan primer devresi bundan bağımsız olarak 80/60 °C kalır.
+              _sekonder_rejim_secimi = st.selectbox(
+                  "Kullanım sıcak suyu rejimi",
+                  ["10/45 °C", "10/60 °C"],
+                  index=1,
+                  key="boyler_debi_rejimi_tek_v101",
+                  help="Bu seçim kullanım sıcak suyu tarafındaki sekonder sıcaklık ve boyler debi tablosunu belirler. Kazan devresi 80/60 °C olarak korunur.",
               )
-              boyler_ts_cikis = st.number_input(
-                  "Sekonder çıkış sıcaklığı (°C)",
-                  min_value=0.0, max_value=100.0, step=1.0, value=60.0,
-                  format="%.0f", key="boyler_ts_cikis_v38"
-              )
+              boyler_ts_cikis = 45.0 if _sekonder_rejim_secimi == "10/45 °C" else 60.0
+              st.caption(f"Sekonder sıcaklıklar: {boyler_ts_giris:.0f}/{boyler_ts_cikis:.0f} °C")
           with col_q2:
               boyler_mp = st.number_input(
                   "Primer su debisi (lt/h)",
@@ -3943,46 +3947,15 @@ with _t_sihhi:
                   format="%.0f", key="boyler_mp_v38"
               )
   
-              # 4. TESİSTE KULLANILACAK ISI İLETİM AKIŞKANLARI bölümünde
-              # seçilen Boyler Isıtma Rejimi (ör. 80/60 veya 70/50),
-              # burada primer giriş/çıkış sıcaklıklarına otomatik aktarılır.
-              # İlk açılışta Boyler Isıtma Rejimi 80/60 olduğundan bu iki alan da
-              # doğrudan 80/60 olarak başlatılır. Kullanıcı primer değerleri elle
-              # değiştirebilir; ancak üstteki Boyler Isıtma Rejimi değişirse bu
-              # alanlar yeni rejime otomatik olarak senkronlanır.
-              try:
-                  rej_metni = str(rej_boyler or "80/60").strip()
-                  parcalar = rej_metni.replace(",", ".").split("/", 1)
-                  if len(parcalar) != 2:
-                      raise ValueError
-                  boyler_tp_giris_kaynak = float(parcalar[0].strip())
-                  boyler_tp_cikis_kaynak = float(parcalar[1].strip())
-              except (ValueError, TypeError, AttributeError):
-                  boyler_tp_giris_kaynak, boyler_tp_cikis_kaynak = 80.0, 60.0
-  
-              # v52: Boyler rejimi ile primer giriş/çıkış sıcaklıklarını doğrudan
-              # ve güvenli şekilde senkronize et. Eski v38/v42 session_state
-              # anahtarlarını kullanmıyoruz; böylece daha önce kalmış 0/0 değerleri
-              # yeni rejimin üzerine yazamaz.
+              # Kazan tarafı primer rejimi sabittir: 80/60 °C.
+              # Kullanım sıcak suyu tarafındaki 10/45 veya 10/60 seçimi primeri değiştirmez.
               boyler_rejim_key = "boyler_primer_rejim_v52"
               boyler_tp_giris_key = "boyler_tp_giris_v52"
               boyler_tp_cikis_key = "boyler_tp_cikis_v52"
-              secili_rejim = str(rej_boyler or "80/60")
-              onceki_rejim = st.session_state.get(boyler_rejim_key)
-  
-              # İlk açılışta veya rejim değiştiğinde primer sıcaklıklarını seçilen
-              # rejime birebir aktar. İlk açılışın varsayılanı 80/60'tır.
-              if onceki_rejim is None or onceki_rejim != secili_rejim:
-                  st.session_state[boyler_tp_giris_key] = float(boyler_tp_giris_kaynak)
-                  st.session_state[boyler_tp_cikis_key] = float(boyler_tp_cikis_kaynak)
-                  st.session_state[boyler_rejim_key] = secili_rejim
-              else:
-                  # Eski/boş session değerleri kalmışsa güvenli varsayılanı geri yükle.
-                  if boyler_tp_giris_key not in st.session_state:
-                      st.session_state[boyler_tp_giris_key] = float(boyler_tp_giris_kaynak)
-                  if boyler_tp_cikis_key not in st.session_state:
-                      st.session_state[boyler_tp_cikis_key] = float(boyler_tp_cikis_kaynak)
-  
+              st.session_state[boyler_rejim_key] = "80/60"
+              st.session_state[boyler_tp_giris_key] = 80.0
+              st.session_state[boyler_tp_cikis_key] = 60.0
+
               boyler_tp_giris = st.number_input(
                   "Primer giriş sıcaklığı (°C)",
                   min_value=0.0, max_value=150.0, step=1.0,
@@ -4074,47 +4047,47 @@ with _t_sihhi:
   
       
           # -----------------------------------------------------------------------
-          # BOYLER POZ VERİTABANI - 25.175.1601 ... 25.175.1613
-          # Çevre, Şehircilik ve İklim Değişikliği Bakanlığı 2026 mekanik tesisat
-          # birim fiyat tariflerindeki Tek Bakır Serpantinli Dik Boyler değerleri.
-          # Seçim, her boyler için gerekli hacim ve debiyi birlikte kontrol eder.
+          # TEK SERPANTİNLİ BOYLER POZ VERİTABANI
+          # Kullanıcının yüklediği "boyler kapasiteleri.xls" tablosundan alınmıştır.
+          # Otomatik poz seçiminde her zaman seçilen rejimin MAKSİMUM debisi esas alınır.
+          # Minimum debi katalog çalışma aralığını göstermek ve manuel girişi kontrol
+          # etmek için saklanır. Bu Excel yalnızca 25.175.1601-1613 tek serpantinli
+          # boylerleri içerdiğinden çift serpantinli seçim tablosu değiştirilmemiştir.
           # -----------------------------------------------------------------------
           TEK_SERPANTINLI_BOYLER_POZLARI = [
-              {"poz": "25.175.1601", "hacim": 160,  "debi_80_60": 221},
-              {"poz": "25.175.1602", "hacim": 200,  "debi_80_60": 272},
-              {"poz": "25.175.1603", "hacim": 300,  "debi_80_60": 289},
-              {"poz": "25.175.1604", "hacim": 350,  "debi_80_60": 336},
-              {"poz": "25.175.1605", "hacim": 500,  "debi_80_60": 476},
-              {"poz": "25.175.1606", "hacim": 600,  "debi_80_60": 521},
-              {"poz": "25.175.1607", "hacim": 800,  "debi_80_60": 612},
-              {"poz": "25.175.1608", "hacim": 1000, "debi_80_60": 663},
-              {"poz": "25.175.1609", "hacim": 1250, "debi_80_60": 765},
-              {"poz": "25.175.1610", "hacim": 1500, "debi_80_60": 867},
-              {"poz": "25.175.1611", "hacim": 2000, "debi_80_60": 1088},
-              {"poz": "25.175.1612", "hacim": 2500, "debi_80_60": 1309},
-              {"poz": "25.175.1613", "hacim": 3000, "debi_80_60": 1479},
+              {"poz": "25.175.1601", "hacim": 160,  "debi_min_10_45": 221,  "debi_max_10_45": 1000, "debi_min_10_60": 221,  "debi_max_10_60": 600},
+              {"poz": "25.175.1602", "hacim": 200,  "debi_min_10_45": 272,  "debi_max_10_45": 1350, "debi_min_10_60": 272,  "debi_max_10_60": 850},
+              {"poz": "25.175.1603", "hacim": 300,  "debi_min_10_45": 289,  "debi_max_10_45": 1500, "debi_min_10_60": 289,  "debi_max_10_60": 950},
+              {"poz": "25.175.1604", "hacim": 350,  "debi_min_10_45": 336,  "debi_max_10_45": 1500, "debi_min_10_60": 336,  "debi_max_10_60": 950},
+              {"poz": "25.175.1605", "hacim": 500,  "debi_min_10_45": 476,  "debi_max_10_45": 1750, "debi_min_10_60": 476,  "debi_max_10_60": 1050},
+              {"poz": "25.175.1606", "hacim": 600,  "debi_min_10_45": 521,  "debi_max_10_45": 1750, "debi_min_10_60": 521,  "debi_max_10_60": 1110},
+              {"poz": "25.175.1607", "hacim": 800,  "debi_min_10_45": 612,  "debi_max_10_45": 2800, "debi_min_10_60": 612,  "debi_max_10_60": 1350},
+              {"poz": "25.175.1608", "hacim": 1000, "debi_min_10_45": 663,  "debi_max_10_45": 2800, "debi_min_10_60": 663,  "debi_max_10_60": 1350},
+              {"poz": "25.175.1609", "hacim": 1250, "debi_min_10_45": 765,  "debi_max_10_45": 3600, "debi_min_10_60": 765,  "debi_max_10_60": 1750},
+              {"poz": "25.175.1610", "hacim": 1500, "debi_min_10_45": 867,  "debi_max_10_45": 4400, "debi_min_10_60": 867,  "debi_max_10_60": 2100},
+              {"poz": "25.175.1611", "hacim": 2000, "debi_min_10_45": 1088, "debi_max_10_45": 4400, "debi_min_10_60": 1088, "debi_max_10_60": 2100},
+              {"poz": "25.175.1612", "hacim": 2500, "debi_min_10_45": 1309, "debi_max_10_45": 5750, "debi_min_10_60": 1309, "debi_max_10_60": 2500},
+              {"poz": "25.175.1613", "hacim": 3000, "debi_min_10_45": 1479, "debi_max_10_45": 6250, "debi_min_10_60": 1479, "debi_max_10_60": 2900},
           ]
-  
-          def _boyler_poz_sec(hacim_toplam_litre, debi_toplam_lph, adet):
-              """Her boyler için gerekli hacim ve debiyi karşılayan ilk poz."""
+
+          def _boyler_debi_alanlari(poz, rejim):
+              """Seçilen 10/45 veya 10/60 rejiminin min./maks. debisini döndürür."""
+              ek = "10_45" if str(rejim).startswith("10/45") else "10_60"
+              return float(poz[f"debi_min_{ek}"]), float(poz[f"debi_max_{ek}"])
+
+          def _boyler_poz_sec(hacim_toplam_litre, debi_toplam_lph, adet, rejim="10/60 °C"):
+              """Hacmi ve gerekli debiyi, rejimin MAKSİMUM debisine göre karşılayan ilk poz."""
               adet = max(1, int(adet))
               hacim_birim = float(hacim_toplam_litre) / adet
               debi_birim = float(debi_toplam_lph) / adet
-  
+
               for poz in TEK_SERPANTINLI_BOYLER_POZLARI:
-                  if (
-                      poz["hacim"] >= hacim_birim
-                      and poz["debi_80_60"] >= debi_birim
-                  ):
+                  _, debi_max = _boyler_debi_alanlari(poz, rejim)
+                  if float(poz["hacim"]) >= hacim_birim and debi_max >= debi_birim:
                       return poz, hacim_birim, debi_birim, True
-  
+
               # Tablo sınırı aşılırsa son poz gösterilir ve uyarı verilir.
-              return (
-                  TEK_SERPANTINLI_BOYLER_POZLARI[-1],
-                  hacim_birim,
-                  debi_birim,
-                  False,
-              )
+              return TEK_SERPANTINLI_BOYLER_POZLARI[-1], hacim_birim, debi_birim, False
   
       # -----------------------------------------------------------------------
           # ÇİFT SERPANTİNLİ BOYLER POZ VERİTABANI - 25.175.1701 ... 25.175.1714
@@ -4309,7 +4282,7 @@ with _t_sihhi:
               "Toplam günlük sıcak su tüketimi": f"{int(round(toplam_tuketim))} L/gün",
               "Hesaplanan ısı yükü": f"{int(boyler_q_kw)} kW",
               "Sekonder giriş / çıkış": f"{boyler_ts_giris:.0f} / {boyler_ts_cikis:.0f} °C",
-              "Primer giriş / çıkış": f"{boyler_tp_giris:.0f} / {boyler_tp_cikis:.0f} °C",
+              "Primer giriş / çıkış": "80 / 60 °C (Kazan)",
           }
   
           for _tab_index in range(3):
@@ -4396,17 +4369,20 @@ with _t_sihhi:
                   _manuel_secim = (_secim_modu == "Manuel seçim")
 
                   if _tab_prefix == "tek_serpantin":
+                      # Üstte seçilen sekonder kullanım sıcak suyu rejimiyle aynı tablo kullanılır.
+                      _debi_rejimi = _sekonder_rejim_secimi
                       _otomatik_poz, _gerekli_hacim_birim, _gerekli_debi_birim, _otomatik_yeterli = _boyler_poz_sec(
-                          secilen_boyler_hacmi, boyler_ms, _boyler_adet
+                          secilen_boyler_hacmi, boyler_ms, _boyler_adet, _debi_rejimi
                       )
+                      _otomatik_min_debi, _otomatik_max_debi = _boyler_debi_alanlari(_otomatik_poz, _debi_rejimi)
                       _manuel_hacim_key = "boyler_manuel_hacim_tek_v90"
-                      _manuel_debi_key = "boyler_manuel_debi_tek_v90"
+                      _manuel_debi_key = "boyler_manuel_debi_tek_v101"
                       _kapasite_secenekleri = [f"{x['hacim']} L | {x['poz']}" for x in TEK_SERPANTINLI_BOYLER_POZLARI]
                       _otomatik_label = f"{_otomatik_poz['hacim']} L | {_otomatik_poz['poz']}"
                       if st.session_state.get(_manuel_hacim_key) not in _kapasite_secenekleri:
                           st.session_state[_manuel_hacim_key] = _otomatik_label
                       if _manuel_debi_key not in st.session_state:
-                          st.session_state[_manuel_debi_key] = float(_otomatik_poz['debi_80_60'])
+                          st.session_state[_manuel_debi_key] = float(_otomatik_max_debi)
 
                       if _manuel_secim:
                           st.markdown("**Manuel Boyler Bilgileri**")
@@ -4418,6 +4394,9 @@ with _t_sihhi:
                                   key=_manuel_hacim_key,
                               )
                           _manuel_kapasite_poz = next(x for x in TEK_SERPANTINLI_BOYLER_POZLARI if f"{x['hacim']} L | {x['poz']}" == _manuel_kapasite_label)
+                          _manuel_min_debi, _manuel_max_debi = _boyler_debi_alanlari(_manuel_kapasite_poz, _debi_rejimi)
+                          # Manuel debi alanı kapasite/rejim değiştiğinde kullanıcı değerini
+                          # korur; aralık dışındaysa uyarı verilir, değer otomatik ezilmez.
                           with _m2:
                               _manuel_debi = st.number_input(
                                   "Boyler debisi [L/h]",
@@ -4426,23 +4405,27 @@ with _t_sihhi:
                               )
                           _secim_pozu = _manuel_kapasite_poz
                           _secim_debisi = float(_manuel_debi)
+                          _secim_min_debi, _secim_max_debi = _manuel_min_debi, _manuel_max_debi
                           _poz_yeterli = (
                               float(_secim_pozu['hacim']) >= float(_gerekli_hacim_birim)
                               and _secim_debisi >= float(_gerekli_debi_birim)
-                              and _secim_debisi <= float(_secim_pozu['debi_80_60'])
+                              and _secim_debisi <= float(_secim_max_debi)
+                              and _secim_debisi >= float(_secim_min_debi)
                           )
                           st.caption(
-                              f"Seçilen kapasiteye ait otomatik poz: **{_secim_pozu['poz']}**. "
-                              f"Poz katalog debisi: {_secim_pozu['debi_80_60']} L/h. "
-                              "Girilen debi cihaz listesine ve rapora aktarılır."
+                              f"{_debi_rejimi} katalog debi aralığı: **{_secim_min_debi:.0f}–{_secim_max_debi:.0f} L/h**. "
+                              f"Poz numarası seçilen kapasiteden otomatik alınır: **{_secim_pozu['poz']}**. "
+                              "Manuel debi cihaz listesine ve rapora aktarılır."
                           )
                       else:
                           _secim_pozu = _otomatik_poz
-                          _secim_debisi = float(_secim_pozu['debi_80_60'])
+                          _secim_debisi = float(_otomatik_max_debi)
+                          _secim_min_debi, _secim_max_debi = _otomatik_min_debi, _otomatik_max_debi
                           _poz_yeterli = _otomatik_yeterli
                           st.info(
-                              f"Otomatik seçim: **{_secim_pozu['hacim']} L** | "
-                              f"**{_secim_pozu['debi_80_60']} L/h**"
+                              f"Otomatik seçim ({_debi_rejimi}): **{_secim_pozu['hacim']} L** | "
+                              f"Debi aralığı: **{_secim_min_debi:.0f}–{_secim_max_debi:.0f} L/h**. "
+                              f"Seçim kriteri maksimum debi: **{_secim_max_debi:.0f} L/h**."
                           )
 
                       _boyler_secim_sonucu_key = "boyler_secim_sonucu_v59"
@@ -4450,7 +4433,10 @@ with _t_sihhi:
                           "tip": _tip_adi, "adet": int(_boyler_adet),
                           "poz": _secim_pozu["poz"], "hacim": int(_secim_pozu["hacim"]),
                           "debi": float(_secim_debisi),
-                          "poz_katalog_debisi": int(_secim_pozu["debi_80_60"]),
+                          "debi_min": float(_secim_min_debi), "debi_max": float(_secim_max_debi),
+                          "debi_rejimi": _debi_rejimi,
+                          # Eski rapor/cihaz aktarım anahtarlarıyla uyumluluk korunur.
+                          "poz_katalog_debisi": int(_secim_max_debi),
                           "toplam_hacim": int(_secim_pozu["hacim"]) * int(_boyler_adet),
                           "manuel_secim": bool(_manuel_secim),
                           "gerekli_hacim_birim": _gerekli_hacim_birim,
@@ -4466,7 +4452,7 @@ with _t_sihhi:
                           f"Seçilen Cihaz Poz No: **{_secim_pozu['poz']}** | "
                           f"Boyler: **{_secim_pozu['hacim']} L/adet** | "
                           f"Toplam kapasite: **{int(_secim_pozu['hacim']) * int(_boyler_adet)} L** | "
-                          f"Debi: **{_secim_debisi:.0f} L/h/adet** | Adet: **{int(_boyler_adet)}**"
+                          f"Debi: **{_secim_debisi:.0f} L/h/adet** ({_debi_rejimi}, katalog {_secim_min_debi:.0f}–{_secim_max_debi:.0f} L/h) | Adet: **{int(_boyler_adet)}**"
                       )
                       st.caption(f"Her boyler için hesaplanan ihtiyaç: {_gerekli_hacim_birim:.0f} L / {_gerekli_debi_birim:.0f} L/h")
                       if not _poz_yeterli:
@@ -4741,7 +4727,7 @@ with _t_sihhi:
                           "q_hesap_kcal_h": float(_plaka_q_birim),
                           "q_toplam_kcal_h": float(boyler_q_kcal_h),
                           "primer_rejim": "80/60 °C sıcak su (Kazan)",
-                          "sekonder_rejim": "10/60 °C sıcak su",
+                          "sekonder_rejim": f"{_sekonder_rejim_secimi} kullanım sıcak suyu",
                       }
                       st.session_state["plakali_esanjör_secim_sonucu_v75"] = _plaka_sonuc
                       _p1, _p2, _p3, _p4 = st.columns(4)
