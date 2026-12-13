@@ -2149,17 +2149,6 @@ with _t_genel:
                 on_click=_mahal_excel_temizle_callback,
             )
 
-    # SIĞINAK ALANI — proje bazında saklanır.
-    st.number_input(
-        "Sığınak Alanı (m²)",
-        min_value=0.0,
-        value=float(st.session_state.get("siginak_alani_m2", 0.0) or 0.0),
-        step=1.0,
-        format="%.2f",
-        key="siginak_alani_m2",
-        help="Bu projeye ait sığınak alanını metrekare olarak girin.",
-    )
-
     # ------------------------------------------------------------------
     # GENEL BİNA BİLGİLERİ
     # Bu bilgiler Genel Bilgiler sekmesinde bir kez girilir; yangın modülü
@@ -2293,11 +2282,16 @@ with _t_genel:
             )
         with _b5:
             st.number_input(
-                "Bina Oturum Alanı (m²)", min_value=0.0, step=10.0,
-                key="yangin_genel_imar_alani_m2",
-                help="Proje kapsamında kullanılacak yerleşim / imar alanını m² olarak giriniz.",
+                "Yatak sayısı (varsa)", min_value=0, step=1,
+                key="yangin_genel_yatak_sayisi",
+                help="Hastane, otel, yurt vb. yapılarda varsa toplam yatak sayısını giriniz.",
             )
         with _b6:
+            st.number_input(
+                "Bina Oturum Alanı (m²)", min_value=0.0, step=10.0,
+                key="yangin_genel_imar_alani_m2",
+                help="Binanın zeminde kapladığı oturum alanını m² olarak giriniz.",
+            )
             st.checkbox(
                 "Acil durum asansörü bulunuyor",
                 key="yangin_genel_acil_durum_asansoru",
