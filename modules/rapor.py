@@ -347,36 +347,25 @@ if _rapor_olustur_sidebar:
       )
       doc.add_paragraph(yapi_metni)
 
-      # MAHAL LİSTESİ — Excel A sütunu: Mahal No, B sütunu: Mahal Adı,
-      # F sütunu: Kat. Proje kaydı veya file_uploader üzerinden okunur.
-      _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
-      _mahal_excel_adi = st.session_state.get("_mahal_excel_adi_v1", "")
-      if not _mahal_excel_bytes:
-          # Eski/açılmış projelerde özel byte anahtarı henüz oluşmamışsa,
-          # Streamlit yükleyici state'indeki dosyayı da kullan.
-          for _mk, _mv in list(st.session_state.items()):
-              if str(_mk).startswith("mahal_excel_yukle_widget_v") and _mv is not None:
-                  try:
-                      _mahal_excel_bytes = _mv.getvalue()
-                      _mahal_excel_adi = getattr(_mv, "name", _mahal_excel_adi)
-                      if _mahal_excel_bytes:
-                          st.session_state["_mahal_excel_bytes_v1"] = _mahal_excel_bytes
-                          st.session_state["_mahal_excel_adi_v1"] = _mahal_excel_adi
-                          break
-                  except Exception:
-                      pass
-
+      # Mahal listesi: A sütunu Mahal No, B sütunu Mahal Adı, F sütunu Kat.
+      # .xls dosyaları xlrd ile, .xlsx dosyaları openpyxl ile okunur.
       _mahal_kayitlari = []
+      _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
       if _mahal_excel_bytes:
           try:
               import unicodedata as _mahal_ud
-              import base64 as _mahal_b64
-              # Proje JSON'undan henüz çözülmemiş base64 biçimi gelirse aç.
-              if isinstance(_mahal_excel_bytes, dict) and _mahal_excel_bytes.get("__tip__") == "bytes_base64":
-                  _mahal_excel_bytes = _mahal_b64.b64decode(_mahal_excel_bytes.get("data", ""))
-              elif isinstance(_mahal_excel_bytes, str):
-                  _mahal_excel_bytes = _mahal_b64.b64decode(_mahal_excel_bytes)
               _mahal_raw = bytes(_mahal_excel_bytes)
+              if _mahal_raw[:2] == b"PK":
+                  _mahal_engine = "openpyxl"
+              elif _mahal_raw[:8] == bytes.fromhex("D0CF11E0A1B11AE1"):
+                  _mahal_engine = "xlrd"
+              else:
+                  _mahal_engine = None
+
+              _mahal_df = pd.read_excel(
+                  io.BytesIO(_mahal_raw), header=None, dtype=object,
+                  engine=_mahal_engine
+              )
 
               def _mahal_bos(_v):
                   try:
@@ -388,8 +377,8 @@ if _rapor_olustur_sidebar:
                   if _mahal_bos(_v):
                       return ""
                   _t = str(_v).strip()
-                  _duzelt = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
-                  for _a, _b in _duzelt.items():
+                  _fix = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
+                  for _a, _b in _fix.items():
                       _t = _t.replace(_a, _b)
                   return _t
 
@@ -401,119 +390,90 @@ if _rapor_olustur_sidebar:
                   )
                   return " ".join(_t.split())
 
-              # Uzantıya güvenme; dosyanın gerçek imzasına göre Excel motorunu seç.
-              if _mahal_raw[:2] == b"PK":
-                  _mahal_engine = "openpyxl"
-              elif _mahal_raw[:8] == bytes.fromhex("D0CF11E0A1B11AE1"):
-                  _mahal_engine = "xlrd"
-              else:
-                  _mahal_engine = "openpyxl"
-
-              _mahal_xls = pd.ExcelFile(io.BytesIO(_mahal_raw), engine=_mahal_engine)
-              for _sayfa in _mahal_xls.sheet_names:
-                  _dfm = pd.read_excel(
-                      _mahal_xls, sheet_name=_sayfa, header=None, dtype=object
-                  )
-                  if _dfm.empty or len(_dfm.columns) < 2:
-                      continue
-
-                  # Başlık satırından Mahal No ve Mahal Adı sütunlarını bul.
-                  _baslik_satiri = None
-                  _no_col, _ad_col, _kat_col = 0, 1, 5
-                  for _ri, _rr in _dfm.iterrows():
-                      _hn = [_mahal_norm(_x) for _x in _rr.tolist()]
-                      _ni = next((i for i, x in enumerate(_hn) if "mahal" in x and "no" in x), None)
-                      _ai = next((i for i, x in enumerate(_hn) if "mahal" in x and ("ad" in x or "adi" in x)), None)
-                      if _ni is not None and _ai is not None:
-                          _baslik_satiri = _ri
-                          _no_col, _ad_col = _ni, _ai
-                          break
-
-                  _baslangic = (_baslik_satiri + 1) if _baslik_satiri is not None else 0
-                  for _, _rr in _dfm.iloc[_baslangic:].iterrows():
-                      if len(_rr) <= max(_no_col, _ad_col):
-                          continue
-                      _no = _mahal_yazi(_rr.iloc[_no_col])
-                      _ad = _mahal_yazi(_rr.iloc[_ad_col])
-                      if not _no or not _ad:
-                          continue
-                      if _mahal_norm(_no) in {"mahal no", "nan"}:
-                          continue
-                      if _mahal_norm(_ad) in {"mahal adi", "nan", "genel toplam", "toplam"}:
-                          continue
-
-                      # Kat daima Excel'in F sütunundan (indeks 5) okunur.
-                      _kat_raw = _rr.iloc[5] if len(_rr) > 5 else None
-                      _kat = None
-                      if not _mahal_bos(_kat_raw):
-                          try:
-                              _kf = float(str(_kat_raw).strip().replace(",", "."))
-                              _ki = int(_kf)
-                              if abs(_kf - _ki) < 1e-9:
-                                  _kat = _ki
-                          except (TypeError, ValueError):
-                              _kt = _mahal_norm(_kat_raw)
-                              _mkat = re.search(r"\d+", _kt)
-                              if "bodrum" in _kt:
-                                  _kat = -(int(_mkat.group()) if _mkat else 1)
-                              elif "zemin" in _kt:
-                                  _kat = 0
-                              elif _mkat:
-                                  _kat = int(_mkat.group())
-
-                      if _kat is None:
-                          _baslik = "KAT BİLGİSİ BULUNAMADI"
-                          _sira = 999
-                      elif _kat < 0:
-                          _baslik = f"-{abs(_kat)}. BODRUM KAT"
-                          _sira = _kat
-                      elif _kat == 0:
-                          _baslik = "-ZEMİN KAT"
-                          _sira = 0
-                      else:
-                          _baslik = f"{_kat}. KAT"
-                          _sira = _kat
-                      _mahal_kayitlari.append((_sira, _baslik, _no, _ad))
-                  if _mahal_kayitlari:
+              # Dosyada başlık 17. satırda; Kat sütunu F'de (indeks 5).
+              _mahal_baslik_satiri = None
+              _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = 0, 1, 5
+              for _ri, _rr in _mahal_df.iterrows():
+                  _h = [_mahal_norm(_x) for _x in _rr.tolist()]
+                  _ni = next((i for i, x in enumerate(_h) if "mahal" in x and "no" in x), None)
+                  _ai = next((i for i, x in enumerate(_h) if "mahal" in x and ("ad" in x or "adi" in x)), None)
+                  if _ni is not None and _ai is not None:
+                      _mahal_baslik_satiri = _ri
+                      _mahal_no_sutun, _mahal_ad_sutun = _ni, _ai
+                      # F sütunundaki Kat bilgisi sabit sütundur; başlık bulunursa da F kullanılır.
+                      _mahal_kat_sutun = 5
                       break
 
-          except Exception as _mahal_hata:
-              _mahal_kayitlari = []
-              _hata_par = doc.add_paragraph()
-              _hata_par.add_run(
-                  f"Mahal Excel listesi okunamadı: {str(_mahal_hata)}"
-              ).italic = True
+              _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
+              for _, _mr in _mahal_df.iloc[_veri_baslangic:].iterrows():
+                  if len(_mr) <= max(_mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun):
+                      continue
+                  _mn = _mahal_yazi(_mr.iloc[_mahal_no_sutun])
+                  _ma = _mahal_yazi(_mr.iloc[_mahal_ad_sutun])
+                  _kat_ham = _mr.iloc[_mahal_kat_sutun]
+                  if not _mn or not _ma:
+                      continue
+                  if _mahal_norm(_mn) in {"nan", "mahal no"} or _mahal_norm(_ma) in {"nan", "mahal adi", "genel toplam", "toplam"}:
+                      continue
+
+                  # F sütunundaki -3,-2,-1,0,1,2... değerlerini kat olarak yorumla.
+                  try:
+                      if _mahal_bos(_kat_ham):
+                          continue
+                      _kat_float = float(str(_kat_ham).strip().replace(",", "."))
+                      _kat = int(_kat_float)
+                      if abs(_kat_float - _kat) > 1e-9:
+                          continue
+                  except (TypeError, ValueError):
+                      continue
+
+                  if _kat < 0:
+                      _kat_baslik = f"-{abs(_kat)}. BODRUM KAT"
+                  elif _kat == 0:
+                      _kat_baslik = "-ZEMİN KAT"
+                  else:
+                      _kat_baslik = f"{_kat}. KAT"
+                  _mahal_kayitlari.append((_kat, _kat_baslik, _mn, _ma))
+
+          except Exception as _mahal_excel_hata:
+              _mahal_dosya_adi = st.session_state.get("_mahal_excel_adi_v1", "yüklenen Excel")
+              st.warning(
+                  f"'{_mahal_dosya_adi}' mahal listesi okunamadı: {_mahal_excel_hata}. "
+                  "Eski .xls dosyaları için requirements.txt içinde xlrd>=2.0.1 bulunmalıdır."
+              )
+      else:
+          st.info("Mahal listesini rapora eklemek için sol menüden Mahal Listesi Excel dosyasını yükleyin.")
 
       if _mahal_kayitlari:
-          _gruplar = {}
-          for _sira, _baslik, _no, _ad in _mahal_kayitlari:
-              _gruplar.setdefault((_sira, _baslik), []).append((_no, _ad))
+          # Katlar bodrumdan yukarı doğru sıralanır; her katın mahalleri kendi başlığı altındadır.
+          _mahal_gruplari = {}
+          for _kat, _baslik, _no, _ad in _mahal_kayitlari:
+              _mahal_gruplari.setdefault((_kat, _baslik), []).append((_no, _ad))
 
-          for (_sira, _baslik), _liste in sorted(_gruplar.items(), key=lambda _x: _x[0][0]):
-              _pkat = doc.add_paragraph()
-              _pkat.paragraph_format.space_before = Pt(10)
-              _pkat.paragraph_format.space_after = Pt(6)
-              _rkat = _pkat.add_run(_baslik)
-              _rkat.bold = True
-              _rkat.italic = True
-              _rkat.font.name = "Times New Roman"
-              _rkat._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
-              _rkat.font.size = Pt(11)
+          for (_kat, _baslik), _liste in sorted(_mahal_gruplari.items(), key=lambda _x: _x[0][0]):
+              _kat_par = doc.add_paragraph()
+              _kat_par.paragraph_format.space_before = Pt(10)
+              _kat_par.paragraph_format.space_after = Pt(6)
+              _kat_run = _kat_par.add_run(_baslik)
+              _kat_run.bold = True
+              _kat_run.italic = True
+              _kat_run.font.name = "Times New Roman"
+              _kat_run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
+              _kat_run.font.size = Pt(11)
 
-              # Katın mahalleri resimdeki gibi iki yan yana listeye bölünür.
+              # Her katın listesi örnek görseldeki gibi iki yan yana gruptur.
               _sol_adet = (len(_liste) + 1) // 2
-              _sol = _liste[:_sol_adet]
-              _sag = _liste[_sol_adet:]
-              _tablo = doc.add_table(rows=max(len(_sol), len(_sag)), cols=4)
-              _tablo.autofit = False
-              _gen = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
-              for _i, _satir in enumerate(_tablo.rows):
+              _sol, _sag = _liste[:_sol_adet], _liste[_sol_adet:]
+              _mahal_tablo = doc.add_table(rows=max(len(_sol), len(_sag)), cols=4)
+              _mahal_tablo.autofit = False
+              _genislikler = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
+              for _i, _satir in enumerate(_mahal_tablo.rows):
                   _degerler = (
                       (_sol[_i] if _i < len(_sol) else ("", ""))
                       + (_sag[_i] if _i < len(_sag) else ("", ""))
                   )
                   for _j, _hucre in enumerate(_satir.cells):
-                      _hucre.width = _gen[_j]
+                      _hucre.width = _genislikler[_j]
                       _hucre.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                       _hucre.text = str(_degerler[_j])
                       for _par in _hucre.paragraphs:
@@ -526,16 +486,15 @@ if _rapor_olustur_sidebar:
                               _run.font.size = Pt(9)
                   _satir.height = Pt(12)
 
-              _tblpr = _tablo._tbl.tblPr
+              _tbl_pr = _mahal_tablo._tbl.tblPr
               _borders = OxmlElement("w:tblBorders")
               for _kenar in ("top", "left", "bottom", "right", "insideH", "insideV"):
-                  _e = OxmlElement(f"w:{_kenar}")
-                  _e.set(qn("w:val"), "nil")
-                  _borders.append(_e)
-              _tblpr.append(_borders)
-      elif not _mahal_excel_bytes:
-          _pm = doc.add_paragraph("Mahal listesi yüklenmedi.")
-          _pm.runs[0].italic = True
+                  _el = OxmlElement(f"w:{_kenar}")
+                  _el.set(qn("w:val"), "nil")
+                  _borders.append(_el)
+              _tbl_pr.append(_borders)
+      else:
+          st.warning("Yüklenen Excel içinde A/B mahal bilgisi ve F sütununda sayısal kat bilgisi bulunamadı.")
 
 
       if bolum_2_aktif:
