@@ -2280,12 +2280,6 @@ with _t_genel:
                 key="yangin_genel_yatak_sayisi",
                 help="Hastane, otel, yurt vb. yapılarda varsa toplam yatak sayısını giriniz.",
             )
-        with _b5:
-            st.number_input(
-                "Yatak sayısı (varsa)", min_value=0, step=1,
-                key="yangin_genel_yatak_sayisi",
-                help="Hastane, otel, yurt vb. yapılarda varsa toplam yatak sayısını giriniz.",
-            )
         with _b6:
             st.number_input(
                 "Bina Oturum Alanı (m²)", min_value=0.0, step=10.0,
