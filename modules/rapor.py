@@ -347,16 +347,14 @@ if _rapor_olustur_sidebar:
       )
       doc.add_paragraph(yapi_metni)
 
-      # MAHAL LİSTESİ: A=Mahal No, B=Mahal Adı, F=Kat.
-      # Önce projeye kaydedilmiş Excel baytlarını, sonra aktif file_uploader nesnesini ara.
+            # MAHAL LİSTESİ: Excel A sütunu = Mahal No, B sütunu = Mahal Adı, F sütunu = Kat.
+      # Projeden geri yüklenen Excel baytları ve aktif yükleyici birlikte desteklenir.
       _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
       _mahal_excel_adi = st.session_state.get("_mahal_excel_adi_v1", "")
 
       if isinstance(_mahal_excel_bytes, dict) and _mahal_excel_bytes.get("__tip__") == "bytes_base64":
-          try:
-              _mahal_excel_bytes = base64.b64decode(_mahal_excel_bytes.get("data", ""))
-          except Exception:
-              _mahal_excel_bytes = None
+          import base64 as _mahal_base64
+          _mahal_excel_bytes = _mahal_base64.b64decode(_mahal_excel_bytes.get("data", ""))
 
       if not _mahal_excel_bytes:
           for _mahal_key, _mahal_value in list(st.session_state.items()):
@@ -364,15 +362,10 @@ if _rapor_olustur_sidebar:
                   continue
               try:
                   if hasattr(_mahal_value, "getvalue"):
-                      _aday_bytes = _mahal_value.getvalue()
-                      if _aday_bytes:
-                          _mahal_excel_bytes = _aday_bytes
+                      _aday = _mahal_value.getvalue()
+                      if _aday:
+                          _mahal_excel_bytes = _aday
                           _mahal_excel_adi = getattr(_mahal_value, "name", _mahal_excel_adi)
-                          break
-                  elif isinstance(_mahal_value, (bytes, bytearray, memoryview)):
-                      _aday_bytes = bytes(_mahal_value)
-                      if _aday_bytes[:2] == b"PK" or _aday_bytes[:8] == bytes.fromhex("D0CF11E0A1B11AE1"):
-                          _mahal_excel_bytes = _aday_bytes
                           break
               except Exception:
                   pass
@@ -386,7 +379,7 @@ if _rapor_olustur_sidebar:
               elif _mahal_raw[:8] == bytes.fromhex("D0CF11E0A1B11AE1"):
                   _mahal_engine = "xlrd"
               else:
-                  raise ValueError("Yüklenen dosya geçerli bir .xls veya .xlsx Excel dosyası değil.")
+                  raise ValueError("Dosya geçerli bir Excel .xls/.xlsx dosyası değil.")
 
               _mahal_xls = pd.ExcelFile(io.BytesIO(_mahal_raw), engine=_mahal_engine)
               for _mahal_sayfa in _mahal_xls.sheet_names:
@@ -396,7 +389,7 @@ if _rapor_olustur_sidebar:
                   if _mahal_df.empty or len(_mahal_df.columns) < 6:
                       continue
 
-                  # Kullanıcının tarif ettiği sabit sütunlar: A, B ve F.
+                  # Başlık satırı aranır; veri sütunları kesin olarak A, B ve F'dir.
                   _mahal_baslik_satiri = None
                   for _ri, _rr in _mahal_df.iterrows():
                       _a = str(_rr.iloc[0]).strip().casefold() if pd.notna(_rr.iloc[0]) else ""
@@ -406,26 +399,24 @@ if _rapor_olustur_sidebar:
                           break
 
                   _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
-
                   for _, _mr in _mahal_df.iloc[_veri_baslangic:].iterrows():
                       if len(_mr) < 6:
                           continue
                       _no_raw, _ad_raw, _kat_raw = _mr.iloc[0], _mr.iloc[1], _mr.iloc[5]
 
-                      def _mahal_hucre_bos(_v):
+                      def _mahal_bos(_v):
                           try:
                               return _v is None or bool(pd.isna(_v)) or str(_v).strip() == ""
                           except Exception:
                               return _v is None or str(_v).strip() == ""
 
-                      if _mahal_hucre_bos(_no_raw) or _mahal_hucre_bos(_ad_raw) or _mahal_hucre_bos(_kat_raw):
+                      if _mahal_bos(_no_raw) or _mahal_bos(_ad_raw) or _mahal_bos(_kat_raw):
                           continue
 
                       _mahal_no = str(_no_raw).strip()
                       _mahal_adi = str(_ad_raw).strip()
-                      # Eski .xls dosyalarındaki Türkçe karakter kodlamasını düzelt.
-                      _mahal_fix = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
-                      for _eski, _yeni in _mahal_fix.items():
+                      _fix_tr = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
+                      for _eski, _yeni in _fix_tr.items():
                           _mahal_no = _mahal_no.replace(_eski, _yeni)
                           _mahal_adi = _mahal_adi.replace(_eski, _yeni)
 
@@ -435,29 +426,27 @@ if _rapor_olustur_sidebar:
                           continue
 
                       try:
-                          _kat_sayi_float = float(str(_kat_raw).strip().replace(",", "."))
-                          _kat_sayi = int(_kat_sayi_float)
-                          if abs(_kat_sayi_float - _kat_sayi) > 1e-9:
+                          _kat_float = float(str(_kat_raw).strip().replace(",", "."))
+                          _kat = int(_kat_float)
+                          if abs(_kat_float - _kat) > 1e-9:
                               continue
                       except (TypeError, ValueError):
                           continue
 
-                      if _kat_sayi < 0:
-                          _kat_baslik = f"-{abs(_kat_sayi)}. BODRUM KAT"
-                      elif _kat_sayi == 0:
+                      if _kat < 0:
+                          _kat_baslik = f"-{abs(_kat)}. BODRUM KAT"
+                      elif _kat == 0:
                           _kat_baslik = "-ZEMİN KAT"
                       else:
-                          _kat_baslik = f"{_kat_sayi}. KAT"
+                          _kat_baslik = f"{_kat}. KAT"
 
-                      _mahal_kayitlari.append((_kat_sayi, _kat_baslik, _mahal_no, _mahal_adi))
+                      _mahal_kayitlari.append((_kat, _kat_baslik, _mahal_no, _mahal_adi))
 
                   if _mahal_kayitlari:
                       break
 
           except Exception as _mahal_hata:
-              doc.add_paragraph(
-                  f"Mahal Excel dosyası okunamadı: {_mahal_hata}"
-              )
+              st.warning(f"Mahal Excel dosyası okunamadı: {_mahal_hata}")
 
       if _mahal_kayitlari:
           _mahal_gruplari = {}
@@ -508,10 +497,7 @@ if _rapor_olustur_sidebar:
                   _borders.append(_el)
               _tbl_pr.append(_borders)
       else:
-          doc.add_paragraph(
-              "Mahal listesi bulunamadı. Lütfen A sütununda Mahal No, "
-              "B sütununda Mahal Adı ve F sütununda Kat bilgisi olan Excel dosyasını yükleyin."
-          )
+          st.warning("Mahal Excel bulunamadı veya A/B/F sütunlarından kayıt okunamadı. Mahal Excel'ini yeniden yükleyip projeyi kaydedin.")
 
 
       if bolum_2_aktif:
