@@ -2149,6 +2149,17 @@ with _t_genel:
                 on_click=_mahal_excel_temizle_callback,
             )
 
+    # SIĞINAK ALANI — proje bazında saklanır.
+    st.number_input(
+        "Sığınak Alanı (m²)",
+        min_value=0.0,
+        value=float(st.session_state.get("siginak_alani_m2", 0.0) or 0.0),
+        step=1.0,
+        format="%.2f",
+        key="siginak_alani_m2",
+        help="Bu projeye ait sığınak alanını metrekare olarak girin.",
+    )
+
     # ------------------------------------------------------------------
     # GENEL BİNA BİLGİLERİ
     # Bu bilgiler Genel Bilgiler sekmesinde bir kez girilir; yangın modülü
@@ -2282,7 +2293,7 @@ with _t_genel:
             )
         with _b5:
             st.number_input(
-                "İmar planlama / yerleşim alanı (m²)", min_value=0.0, step=10.0,
+                "Bina Oturum Alanı (m²)", min_value=0.0, step=10.0,
                 key="yangin_genel_imar_alani_m2",
                 help="Proje kapsamında kullanılacak yerleşim / imar alanını m² olarak giriniz.",
             )
