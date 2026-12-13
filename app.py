@@ -445,7 +445,7 @@ def _proje_widget_anahtari_mi(anahtar):
     if (
         anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS
         or anahtar.startswith("mahal_excel_yukle_widget_v")
-        or anahtar == "mahal_excel_kaldir_v1"
+        or anahtar.startswith("mahal_excel_kaldir_v")
         or anahtar.startswith("mahal_excel_kaldir_v")
     ):
         return True
@@ -726,9 +726,23 @@ def _proje_sil(proje_id):
         st.session_state["proje_yukleme_bildirimi"] = f"Proje silinemedi: {hata}"
 
 
+def _mahal_excel_proje_gecisini_temizle():
+    """Önceki projenin mahal Excel'ini ve uploader seçimini yeni projeden ayır."""
+    st.session_state.pop("_mahal_excel_bytes_v1", None)
+    st.session_state.pop("_mahal_excel_adi_v1", None)
+    # Aynı file_uploader anahtarı kullanılırsa Streamlit önceki dosyayı
+    # yeni projede yeniden sunabilir. Sürümü artırarak boş uploader oluştur.
+    st.session_state["_mahal_excel_uploader_version"] = (
+        int(st.session_state.get("_mahal_excel_uploader_version", 1)) + 1
+    )
+
+
 def _proje_yeni():
     """Mevcut aktif çalışmayı kapatıp temiz bir yeni proje oturumu başlatır."""
     try:
+        # Önceki projeye ait mahal Excel'ini ve yükleyici seçimini ayır.
+        _mahal_excel_proje_gecisini_temizle()
+
         # Projeye ait kaydedilebilir tüm kullanıcı verilerini temizle.
         # Buton/aksiyon widgetları özellikle korunur; aksi halde Streamlit
         # ValueAssignment hatası oluşabilir.
@@ -771,6 +785,10 @@ def _is_adi_degisti():
 
 def _proje_ac(proje_id):
     try:
+        # Açılacak projeye geçerken önce önceki projenin mahal Excel'ini ayır.
+        # Ardından yalnızca açılan projenin kendi kayıtlı Excel baytları geri yüklenir.
+        _mahal_excel_proje_gecisini_temizle()
+
         # Mevcut geçici widget durumlarını temizle.
         for _k in list(st.session_state.keys()):
             if _proje_widget_anahtari_mi(_k):
@@ -866,6 +884,8 @@ def _proje_dis_dosyayi_yukle_callback():
 
 _bekleyen_dis_proje = st.session_state.pop("proje_dis_dosya_yukle_bekliyor", None)
 if isinstance(_bekleyen_dis_proje, dict):
+    # Harici proje açılırken önceki aktif projeden mahal Excel'i taşınmasın.
+    _mahal_excel_proje_gecisini_temizle()
     for _k in list(st.session_state.keys()):
         if _proje_widget_anahtari_mi(_k):
             st.session_state.pop(_k, None)
@@ -1193,36 +1213,6 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
 
     st.markdown("---")
     st.markdown("### 📄 RAPOR OLUŞTURMA")
-
-    st.markdown("**📋 Mahal Listesi Excel Yükle**")
-    _mahal_excel_uploader_version = int(st.session_state.get("_mahal_excel_uploader_version", 1))
-    _mahal_excel_uploader_key = f"mahal_excel_yukle_widget_v{_mahal_excel_uploader_version}"
-    _mahal_excel_yuklenen = st.file_uploader(
-        "Mahal No, Mahal Adı ve Kat sütunlarını içeren Excel dosyası",
-        type=["xlsx", "xls"],
-        key=_mahal_excel_uploader_key,
-        help="Yüklediğiniz Excel'deki Mahal No ve Mahal Adı bilgileri hesap raporunun Genel Bilgiler bölümüne otomatik eklenir.",
-    )
-    if _mahal_excel_yuklenen is not None:
-        st.session_state["_mahal_excel_bytes_v1"] = _mahal_excel_yuklenen.getvalue()
-        st.session_state["_mahal_excel_adi_v1"] = _mahal_excel_yuklenen.name
-        st.success(f"Mahal listesi yüklendi: {_mahal_excel_yuklenen.name}")
-    elif st.session_state.get("_mahal_excel_bytes_v1"):
-        st.caption(
-            "Kullanılacak mahal listesi: **"
-            + str(st.session_state.get("_mahal_excel_adi_v1", "Yüklenen Excel"))
-            + "**"
-        )
-    if st.session_state.get("_mahal_excel_bytes_v1"):
-        # Eski proje kayıtlarından kalmış widget state'i, buton çizilmeden önce temizle.
-        st.session_state.pop("mahal_excel_kaldir_v1", None)
-        _mahal_kaldir_widget_key = f"mahal_excel_kaldir_v{_mahal_excel_uploader_version}"
-        st.button(
-            "🗑️ Yüklenen mahal listesini kaldır",
-            key=_mahal_kaldir_widget_key,
-            use_container_width=True,
-            on_click=_mahal_excel_temizle_callback,
-        )
 
     _rapor_format = st.selectbox(
         "Çıktı formatı",
@@ -2108,6 +2098,55 @@ with _t_genel:
     tarih = st.text_input("Rapor Tarihi", bugun_ay_yil)
 
     st.header("1. Genel Bina Bilgileri")
+
+    # MAHAL LİSTESİ EXCEL YÜKLEME — yalnızca aktif projeye ait veri.
+    # Yükleyici, proje genel bilgileri başlığının altına taşınmıştır.
+    with st.container(border=True):
+        st.markdown("**📋 Mahal Listesi Excel Yükle**")
+        st.caption(
+            "Bu Excel yalnızca açık olan projeye kaydedilir. "
+            "A sütunu: Mahal No · B sütunu: Mahal Adı · F sütunu: Kat bilgisi."
+        )
+        _mahal_excel_uploader_version = int(
+            st.session_state.get("_mahal_excel_uploader_version", 1)
+        )
+        _mahal_excel_uploader_key = (
+            f"mahal_excel_yukle_widget_v{_mahal_excel_uploader_version}"
+        )
+        _mahal_excel_yuklenen = st.file_uploader(
+            "Mahal listesi Excel dosyasını seçin",
+            type=["xlsx", "xls"],
+            key=_mahal_excel_uploader_key,
+            help=(
+                "Yüklenen dosyadaki A sütunundan mahal numarası, "
+                "B sütunundan mahal adı, F sütunundan kat bilgisi alınır."
+            ),
+        )
+        if _mahal_excel_yuklenen is not None:
+            st.session_state["_mahal_excel_bytes_v1"] = (
+                _mahal_excel_yuklenen.getvalue()
+            )
+            st.session_state["_mahal_excel_adi_v1"] = _mahal_excel_yuklenen.name
+            st.success(f"Mahal listesi yüklendi: {_mahal_excel_yuklenen.name}")
+        elif st.session_state.get("_mahal_excel_bytes_v1"):
+            st.caption(
+                "Bu projeye kayıtlı mahal listesi: **"
+                + str(st.session_state.get("_mahal_excel_adi_v1", "Yüklenen Excel"))
+                + "**"
+            )
+
+        if st.session_state.get("_mahal_excel_bytes_v1"):
+            # Eski sürümden kalmış buton state'ini yeni widget çizilmeden temizle.
+            st.session_state.pop("mahal_excel_kaldir_v1", None)
+            _mahal_kaldir_widget_key = (
+                f"mahal_excel_kaldir_v{_mahal_excel_uploader_version}"
+            )
+            st.button(
+                "🗑️ Bu projenin mahal listesini kaldır",
+                key=_mahal_kaldir_widget_key,
+                on_click=_mahal_excel_temizle_callback,
+            )
+
     # ------------------------------------------------------------------
     # GENEL BİNA BİLGİLERİ
     # Bu bilgiler Genel Bilgiler sekmesinde bir kez girilir; yangın modülü
