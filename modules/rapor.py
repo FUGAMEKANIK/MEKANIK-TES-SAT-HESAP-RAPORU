@@ -1,4 +1,6 @@
 import re
+import base64
+from io import BytesIO
 
 def _yangin_mevzuat_atiflarini_kaldir(metin):
     """Metindeki parantez içindeki BYKHY/yönetmelik madde atıflarını kaldırır."""
@@ -126,21 +128,26 @@ if _rapor_olustur_sidebar:
               # 1) FUGA YERİNE SADECE VERİLEN LOGO
               # -----------------------------------------------------------
               _logo_yolu = Path(__file__).resolve().parent / 'LOGO.png'
+              # Logo dosyası dağıtım klasöründe olmasa bile eski FUGA logosu
+              # rapor kapağında görünsün diye görsel uygulamanın içine gömülüdür.
+              _FUGA_LOGO_B64 = (
+                  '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'
+              )
               _p_logo = _kapak_paragraflari[0]
               _p_logo.clear()
               _p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
               _p_logo.paragraph_format.space_before = Pt(0)
               _p_logo.paragraph_format.space_after = Pt(0)
               _p_logo.paragraph_format.line_spacing = Pt(1)
+              _logo_run = _p_logo.add_run()
+              _logo_genislik = Inches(2.35 if _toplam_uzunluk <= 110 else 2.15)
               if _logo_yolu.exists():
-                  _logo_run = _p_logo.add_run()
-                  # Orijinal oran korunur; yalnızca genişlik kontrol edilir.
-                  _logo_genislik = Inches(2.35 if _toplam_uzunluk <= 110 else 2.15)
                   _logo_run.add_picture(str(_logo_yolu), width=_logo_genislik)
               else:
-                  # Logo bulunamazsa rapor bozulmasın; yalnızca FUGA yazısı
-                  # yerine boş alan bırak.
-                  _p_logo.add_run('')
+                  _logo_run.add_picture(
+                      BytesIO(base64.b64decode(_FUGA_LOGO_B64)),
+                      width=_logo_genislik
+                  )
 
               # -----------------------------------------------------------
               # 2) ALTTAKİ MEVCUT YAZILAR KALIR
@@ -278,8 +285,17 @@ if _rapor_olustur_sidebar:
           _p_logo_fb = doc.add_paragraph()
           _p_logo_fb.alignment = WD_ALIGN_PARAGRAPH.CENTER
           _logo_fb = Path(__file__).resolve().parent / 'LOGO.png'
+          _FUGA_LOGO_FB_B64 = (
+              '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'
+          )
+          _logo_fb_run = _p_logo_fb.add_run()
           if _logo_fb.exists():
-              _p_logo_fb.add_run().add_picture(str(_logo_fb), width=Inches(2.35))
+              _logo_fb_run.add_picture(str(_logo_fb), width=Inches(2.35))
+          else:
+              _logo_fb_run.add_picture(
+                  BytesIO(base64.b64decode(_FUGA_LOGO_FB_B64)),
+                  width=Inches(2.35)
+              )
           _kapak_fallback_paragraf("MEKANİK MÜŞAVİRLİK MÜHENDİSLİK", 11, True, WD_ALIGN_PARAGRAPH.CENTER)
           _kapak_fallback_paragraf("TİCARET LİMİTED ŞİRKETİ", 11, True, WD_ALIGN_PARAGRAPH.CENTER)
           for _ in range(5): _kapak_fallback_paragraf("", 11)
@@ -347,150 +363,138 @@ if _rapor_olustur_sidebar:
       )
       doc.add_paragraph(yapi_metni)
 
-      # MAHAL LİSTESİ: A=Mahal No, B=Mahal Adı, F=Kat.
-      # Önce projeye kaydedilmiş Excel baytlarını, sonra aktif file_uploader nesnesini ara.
-      _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
-      _mahal_excel_adi = st.session_state.get("_mahal_excel_adi_v1", "")
-
-      if isinstance(_mahal_excel_bytes, dict) and _mahal_excel_bytes.get("__tip__") == "bytes_base64":
-          try:
-              _mahal_excel_bytes = base64.b64decode(_mahal_excel_bytes.get("data", ""))
-          except Exception:
-              _mahal_excel_bytes = None
-
-      if not _mahal_excel_bytes:
-          for _mahal_key, _mahal_value in list(st.session_state.items()):
-              if "mahal" not in str(_mahal_key).lower() or _mahal_value is None:
-                  continue
-              try:
-                  if hasattr(_mahal_value, "getvalue"):
-                      _aday_bytes = _mahal_value.getvalue()
-                      if _aday_bytes:
-                          _mahal_excel_bytes = _aday_bytes
-                          _mahal_excel_adi = getattr(_mahal_value, "name", _mahal_excel_adi)
-                          break
-                  elif isinstance(_mahal_value, (bytes, bytearray, memoryview)):
-                      _aday_bytes = bytes(_mahal_value)
-                      if _aday_bytes[:2] == b"PK" or _aday_bytes[:8] == bytes.fromhex("D0CF11E0A1B11AE1"):
-                          _mahal_excel_bytes = _aday_bytes
-                          break
-              except Exception:
-                  pass
-
+      # Mahal listesi Excel'den okunur. Mahal No=A, Mahal Adı=B, Kat=F.
+      # Boş satırlardaki NaN değerleri metin dönüşümünden önce ayıklanır;
+      # F sütunundaki sayısal kat değeri metin temizleme işlemine sokulmaz.
       _mahal_kayitlari = []
+      _mahal_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
       if _mahal_excel_bytes:
           try:
-              _mahal_raw = bytes(_mahal_excel_bytes)
-              if _mahal_raw[:2] == b"PK":
-                  _mahal_engine = "openpyxl"
-              elif _mahal_raw[:8] == bytes.fromhex("D0CF11E0A1B11AE1"):
-                  _mahal_engine = "xlrd"
-              else:
-                  raise ValueError("Yüklenen dosya geçerli bir .xls veya .xlsx Excel dosyası değil.")
-
-              _mahal_xls = pd.ExcelFile(io.BytesIO(_mahal_raw), engine=_mahal_engine)
-              for _mahal_sayfa in _mahal_xls.sheet_names:
-                  _mahal_df = pd.read_excel(
-                      _mahal_xls, sheet_name=_mahal_sayfa, header=None, dtype=object
-                  )
-                  if _mahal_df.empty or len(_mahal_df.columns) < 6:
-                      continue
-
-                  # Kullanıcının tarif ettiği sabit sütunlar: A, B ve F.
-                  _mahal_baslik_satiri = None
-                  for _ri, _rr in _mahal_df.iterrows():
-                      _a = str(_rr.iloc[0]).strip().casefold() if pd.notna(_rr.iloc[0]) else ""
-                      _b = str(_rr.iloc[1]).strip().casefold() if pd.notna(_rr.iloc[1]) else ""
-                      if "mahal" in _a and "no" in _a and "mahal" in _b and ("ad" in _b or "adi" in _b):
-                          _mahal_baslik_satiri = _ri
-                          break
-
-                  _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
-
-                  for _, _mr in _mahal_df.iloc[_veri_baslangic:].iterrows():
-                      if len(_mr) < 6:
-                          continue
-                      _no_raw, _ad_raw, _kat_raw = _mr.iloc[0], _mr.iloc[1], _mr.iloc[5]
-
-                      def _mahal_hucre_bos(_v):
-                          try:
-                              return _v is None or bool(pd.isna(_v)) or str(_v).strip() == ""
-                          except Exception:
-                              return _v is None or str(_v).strip() == ""
-
-                      if _mahal_hucre_bos(_no_raw) or _mahal_hucre_bos(_ad_raw) or _mahal_hucre_bos(_kat_raw):
-                          continue
-
-                      _mahal_no = str(_no_raw).strip()
-                      _mahal_adi = str(_ad_raw).strip()
-                      # Eski .xls dosyalarındaki Türkçe karakter kodlamasını düzelt.
-                      _mahal_fix = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
-                      for _eski, _yeni in _mahal_fix.items():
-                          _mahal_no = _mahal_no.replace(_eski, _yeni)
-                          _mahal_adi = _mahal_adi.replace(_eski, _yeni)
-
-                      if _mahal_no.casefold() in {"mahal no", "nan"}:
-                          continue
-                      if _mahal_adi.casefold() in {"mahal adı", "mahal adi", "nan", "genel toplam", "toplam"}:
-                          continue
-
-                      try:
-                          _kat_sayi_float = float(str(_kat_raw).strip().replace(",", "."))
-                          _kat_sayi = int(_kat_sayi_float)
-                          if abs(_kat_sayi_float - _kat_sayi) > 1e-9:
-                              continue
-                      except (TypeError, ValueError):
-                          continue
-
-                      if _kat_sayi < 0:
-                          _kat_baslik = f"-{abs(_kat_sayi)}. BODRUM KAT"
-                      elif _kat_sayi == 0:
-                          _kat_baslik = "-ZEMİN KAT"
-                      else:
-                          _kat_baslik = f"-{_kat_sayi}. KAT"
-
-                      _mahal_kayitlari.append((_kat_sayi, _kat_baslik, _mahal_no, _mahal_adi))
-
-                  if _mahal_kayitlari:
-                      break
-
-          except Exception as _mahal_hata:
-              doc.add_paragraph(
-                  f"Mahal Excel dosyası okunamadı: {_mahal_hata}"
+              import unicodedata as _mahal_ud
+              _mahal_dosya_adi = str(st.session_state.get("_mahal_excel_adi_v1", "")).lower()
+              _mahal_engine = (
+                  "xlrd"
+                  if _mahal_dosya_adi.endswith(".xls") and not _mahal_dosya_adi.endswith(".xlsx")
+                  else "openpyxl"
+              )
+              _mahal_df = pd.read_excel(
+                  io.BytesIO(bytes(_mahal_excel_bytes)),
+                  header=None,
+                  dtype=object,
+                  engine=_mahal_engine,
               )
 
-      if _mahal_kayitlari:
-          _mahal_gruplari = {}
-          for _kat, _baslik, _no, _ad in _mahal_kayitlari:
-              _mahal_gruplari.setdefault((_kat, _baslik), []).append((_no, _ad))
+              def _mahal_bos_mu(_v):
+                  try:
+                      return _v is None or bool(pd.isna(_v)) or str(_v).strip() == ""
+                  except Exception:
+                      return _v is None or str(_v).strip() == ""
 
-          for (_kat, _baslik), _liste in sorted(_mahal_gruplari.items(), key=lambda _x: _x[0][0]):
-              _kat_par = doc.add_paragraph()
-              _kat_par.paragraph_format.space_before = Pt(10)
-              _kat_par.paragraph_format.space_after = Pt(6)
-              _kat_run = _kat_par.add_run(_baslik)
-              _kat_run.bold = True
-              _kat_run.italic = True
-              _kat_run.font.name = "Times New Roman"
-              _kat_run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
-              _kat_run.font.size = Pt(11)
+              def _mahal_metin(_v):
+                  if _mahal_bos_mu(_v):
+                      return ""
+                  _t = str(_v).strip()
+                  _fix = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
+                  for _a, _b in _fix.items():
+                      _t = _t.replace(_a, _b)
+                  return _t
 
-              _sol_adet = (len(_liste) + 1) // 2
-              _sol, _sag = _liste[:_sol_adet], _liste[_sol_adet:]
-              _mahal_tablo = doc.add_table(rows=max(len(_sol), len(_sag)), cols=4)
-              _mahal_tablo.autofit = False
-              _genislikler = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
-
-              for _i, _satir in enumerate(_mahal_tablo.rows):
-                  _degerler = (
-                      (_sol[_i] if _i < len(_sol) else ("", ""))
-                      + (_sag[_i] if _i < len(_sag) else ("", ""))
+              def _mahal_norm(_v):
+                  _t = _mahal_metin(_v).casefold()
+                  _t = "".join(
+                      _c for _c in _mahal_ud.normalize("NFKD", _t)
+                      if not _mahal_ud.combining(_c)
                   )
-                  for _j, _hucre in enumerate(_satir.cells):
-                      _hucre.width = _genislikler[_j]
-                      _hucre.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                      _hucre.text = str(_degerler[_j])
-                      for _par in _hucre.paragraphs:
+                  return " ".join(_t.split())
+
+              # Başlık satırını bul; kullanıcının tarif ettiği Kat bilgisi F sütunu.
+              _mahal_baslik_satiri = None
+              _mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun = 0, 1, 5
+              for _ri, _rr in _mahal_df.iterrows():
+                  _h = [_mahal_norm(_x) for _x in _rr.tolist()]
+                  _ni = next((i for i, x in enumerate(_h) if "mahal" in x and "no" in x), None)
+                  _ai = next((i for i, x in enumerate(_h) if "mahal" in x and ("ad" in x or "adi" in x)), None)
+                  if _ni is not None and _ai is not None:
+                      _mahal_baslik_satiri = _ri
+                      _mahal_no_sutun, _mahal_ad_sutun = _ni, _ai
+                      break
+
+              def _mahal_kat_bilgisi(_v):
+                  if _mahal_bos_mu(_v):
+                      return None
+                  try:
+                      _sayi = float(str(_v).strip().replace(",", "."))
+                      _kat = int(_sayi)
+                      if abs(_sayi - _kat) > 1e-9:
+                          return None
+                      if _kat < 0:
+                          return (_kat, f"-{abs(_kat)}. BODRUM KAT")
+                      if _kat == 0:
+                          return (0, "-ZEMİN KAT")
+                      return (_kat, f"{_kat}. KAT")
+                  except (TypeError, ValueError):
+                      return None
+
+              _veri_baslangic = (_mahal_baslik_satiri + 1) if _mahal_baslik_satiri is not None else 0
+              for _, _mr in _mahal_df.iloc[_veri_baslangic:].iterrows():
+                  if len(_mr) <= max(_mahal_no_sutun, _mahal_ad_sutun, _mahal_kat_sutun):
+                      continue
+                  _mn = _mahal_metin(_mr.iloc[_mahal_no_sutun])
+                  _ma = _mahal_metin(_mr.iloc[_mahal_ad_sutun])
+                  _kat_bilgisi = _mahal_kat_bilgisi(_mr.iloc[_mahal_kat_sutun])
+
+                  # Başlık, boş satır, toplam satırı ve katı olmayan kayıtları atla.
+                  if not _mn or not _ma or _kat_bilgisi is None:
+                      continue
+                  if _mahal_norm(_mn) in {"mahal no", "nan"}:
+                      continue
+                  if _mahal_norm(_ma) in {"mahal adi", "nan", "genel toplam", "toplam"}:
+                      continue
+
+                  _kat_sira, _kat_baslik = _kat_bilgisi
+                  _mahal_kayitlari.append((_kat_sira, _kat_baslik, _mn, _ma))
+
+          except Exception as _mahal_excel_hata:
+              st.warning(
+                  f"Yüklenen mahal Excel dosyası okunamadı: {_mahal_excel_hata}. "
+                  "Orijinal .xls dosyaları için requirements.txt içinde xlrd>=2.0.1 bulunmalıdır."
+              )
+      else:
+          st.info("Mahal listesini rapora eklemek için sol menüden Mahal Listesi Excel dosyasını yükleyin.")
+
+      if _mahal_kayitlari:
+          # Katları bodrumdan yukarı doğru sırala; her kat kendi başlığı altında listelenir.
+          _gruplar = {}
+          for _ks, _ka, _mn, _ma in _mahal_kayitlari:
+              _gruplar.setdefault((_ks, _ka), []).append((_mn, _ma))
+
+          for (_ks, _ka), _liste in sorted(_gruplar.items(), key=lambda _x: _x[0][0]):
+              _baslik = doc.add_paragraph()
+              _baslik.paragraph_format.space_before = Pt(10)
+              _baslik.paragraph_format.space_after = Pt(6)
+              _br = _baslik.add_run(_ka)
+              _br.bold = True
+              _br.italic = True
+              _br.font.name = "Times New Roman"
+              _br._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
+              _br.font.size = Pt(11)
+
+              # Her katın kendi listesi, örnek görseldeki gibi iki yan yana grup.
+              _nsol = (len(_liste) + 1) // 2
+              _sol, _sag = _liste[:_nsol], _liste[_nsol:]
+              _tab = doc.add_table(rows=max(len(_sol), len(_sag)), cols=4)
+              _tab.autofit = False
+              _gen = [Inches(0.72), Inches(2.15), Inches(0.72), Inches(2.15)]
+              for _i, _row in enumerate(_tab.rows):
+                  for _j, _cell in enumerate(_row.cells):
+                      _cell.width = _gen[_j]
+                      _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                      _vals = (
+                          (_sol[_i] if _i < len(_sol) else ("", ""))
+                          + (_sag[_i] if _i < len(_sag) else ("", ""))
+                      )
+                      _cell.text = str(_vals[_j])
+                      for _par in _cell.paragraphs:
                           _par.paragraph_format.space_before = Pt(0)
                           _par.paragraph_format.space_after = Pt(0)
                           _par.paragraph_format.line_spacing = 1.0
@@ -498,19 +502,19 @@ if _rapor_olustur_sidebar:
                               _run.font.name = "Times New Roman"
                               _run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
                               _run.font.size = Pt(9)
-                  _satir.height = Pt(12)
+                  _row.height = Pt(12)
 
-              _tbl_pr = _mahal_tablo._tbl.tblPr
-              _borders = OxmlElement("w:tblBorders")
-              for _kenar in ("top", "left", "bottom", "right", "insideH", "insideV"):
-                  _el = OxmlElement(f"w:{_kenar}")
-                  _el.set(qn("w:val"), "nil")
-                  _borders.append(_el)
-              _tbl_pr.append(_borders)
+              _pr = _tab._tbl.tblPr
+              _b = OxmlElement("w:tblBorders")
+              for _edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+                  _e = OxmlElement(f"w:{_edge}")
+                  _e.set(qn("w:val"), "nil")
+                  _b.append(_e)
+              _pr.append(_b)
       else:
-          doc.add_paragraph(
-              "Mahal listesi bulunamadı. Lütfen A sütununda Mahal No, "
-              "B sütununda Mahal Adı ve F sütununda Kat bilgisi olan Excel dosyasını yükleyin."
+          st.warning(
+              "Yüklenen Excel'de A sütununda Mahal No, B sütununda Mahal Adı "
+              "ve F sütununda sayısal Kat bilgisi bulunamadı. Mahal listesi eklenmedi."
           )
 
 
