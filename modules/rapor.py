@@ -76,6 +76,11 @@ if _rapor_olustur_sidebar:
           or "KURUM ADI"
       ).strip()
 
+      # Kapak üzerinde mühendis adı istenen yazım biçimiyle gösterilir.
+      _hazirlayan_gorunen = str(hazirlayan or "").replace(
+          "Mehmet Küçük", "Mehmet KÜÇÜK"
+      )
+
       if _kapak_sablon_kullanildi:
           # KAPAK: Şablonun genel sırası korunur. Ancak FUGA metni yerine
           # kullanıcının verdiği gerçek logo resmi yerleştirilir ve boş
@@ -232,7 +237,7 @@ if _rapor_olustur_sidebar:
                   _kapak_bosluk(_kapak_paragraflari[_i], _alt_gap)
 
               _hazirlayan_metni = (
-                  f'Hazırlayan:\n{hazirlayan} (Makine Mühendisi)\n'
+                  f'Hazırlayan:\n{_hazirlayan_gorunen} (Makine Mühendisi)\n'
                   f'MMO Oda No: {mmo_no}\n\nTarih:\n{tarih}'
               )
               _kapak_run_ayarla(_kapak_paragraflari[33], _hazirlayan_metni, _haz_punto, False)
@@ -313,7 +318,7 @@ if _rapor_olustur_sidebar:
           _kapak_fallback_paragraf("HESAP RAPORU", 18, True)
           for _ in range(9): _kapak_fallback_paragraf("", 13, True, WD_ALIGN_PARAGRAPH.LEFT)
           _kapak_fallback_paragraf(
-              f"Hazırlayan:\n{hazirlayan} (Makine Mühendisi)\nMMO Oda No: {mmo_no}\n\nTarih:\n{tarih}",
+              f"Hazırlayan:\n{_hazirlayan_gorunen} (Makine Mühendisi)\nMMO Oda No: {mmo_no}\n\nTarih:\n{tarih}",
               11, False
           )
 
