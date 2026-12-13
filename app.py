@@ -442,7 +442,12 @@ def _proje_widget_anahtari_mi(anahtar):
     çalışmak StreamlitValueAssignmentNotAllowedError üretir.
     """
     anahtar = str(anahtar)
-    if anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS or anahtar.startswith("mahal_excel_yukle_widget_v"):
+    if (
+        anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS
+        or anahtar.startswith("mahal_excel_yukle_widget_v")
+        or anahtar == "mahal_excel_kaldir_v1"
+        or anahtar.startswith("mahal_excel_kaldir_v")
+    ):
         return True
     if "_btn_" in anahtar or anahtar.endswith("_btn"):
         return True
@@ -1209,9 +1214,12 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
             + "**"
         )
     if st.session_state.get("_mahal_excel_bytes_v1"):
+        # Eski proje kayıtlarından kalmış widget state'i, buton çizilmeden önce temizle.
+        st.session_state.pop("mahal_excel_kaldir_v1", None)
+        _mahal_kaldir_widget_key = f"mahal_excel_kaldir_v{_mahal_excel_uploader_version}"
         st.button(
             "🗑️ Yüklenen mahal listesini kaldır",
-            key="mahal_excel_kaldir_v1",
+            key=_mahal_kaldir_widget_key,
             use_container_width=True,
             on_click=_mahal_excel_temizle_callback,
         )
