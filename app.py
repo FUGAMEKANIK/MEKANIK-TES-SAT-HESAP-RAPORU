@@ -418,6 +418,9 @@ _PROJE_META_KEYS = {
     "aktif_proje_id", "aktif_proje_adi", "proje_yukleme_bildirimi",
     "proje_dis_dosya_hazirlandi", "proje_dis_dosya_yukle_bekliyor",
     "proje_son_kayit_zamani", "proje_kaynak", "_proje_adi_manuel",
+    # File uploader sürümü projeye ait veri değildir. Proje değişirken
+    # eski uploader anahtarının geri yüklenmesi önceki Excel'i taşıyabilir.
+    "_mahal_excel_uploader_version",
 }
 _PROJE_WIDGET_KAYDETME_DISI_KEYS = {
     # Proje yönetimi widgetları
@@ -445,7 +448,6 @@ def _proje_widget_anahtari_mi(anahtar):
     if (
         anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS
         or anahtar.startswith("mahal_excel_yukle_widget_v")
-        or anahtar.startswith("mahal_excel_kaldir_v")
         or anahtar.startswith("mahal_excel_kaldir_v")
     ):
         return True
