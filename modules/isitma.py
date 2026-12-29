@@ -55,10 +55,15 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         st.session_state["isitma_secim_varsayilanlari_guncellendi_v2"] = True
     _secimler = []
     with st.expander("Rapor maddelerini seç", expanded=False):
-        _c1, _c2 = st.columns(2)
+        # Tüm rapor maddeleri tek sütunda, alt alta gösterilir.
         for _i, _madde in enumerate(_maddeler):
-            with (_c1 if _i % 2 == 0 else _c2):
-                _secimler.append(st.checkbox(_madde, value=bool(_varsayilan[_i]), key=f"isitma_genel_madde_{_i}_v1"))
+            _secimler.append(
+                st.checkbox(
+                    _madde,
+                    value=bool(_varsayilan[_i]),
+                    key=f"isitma_genel_madde_{_i}_v1",
+                )
+            )
     st.session_state["isitma_genel_notlar_v1"] = _secimler
 
     st.markdown("**Isıtma ve güneş enerjisi rejimleri**")
@@ -101,7 +106,7 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         help="Isıtma tesisatında kullanılacak zonları seçiniz. Birden fazla zon seçilebilir.",
     )
     st.multiselect("Kapalı / açık genleşme sistemi", ["Kapalı genleşme sistemi", "Açık genleşme sistemi"], default=st.session_state.get("isitma_genlesme_tipi_v1", ["Kapalı genleşme sistemi"]), key="isitma_genlesme_tipi_v1")
-    st.multiselect("Yakıt türü", ["Doğalgaz", "Motorin", "Kömür"], default=st.session_state.get("isitma_yakit_turleri_v1", ["Doğalgaz"]), key="isitma_yakit_turleri_v1")
+    st.multiselect("Yakıt türü", ["Doğalgaz", "Fuel-oil", "Motorin", "Kömür"], default=st.session_state.get("isitma_yakit_turleri_v1", ["Doğalgaz"]), key="isitma_yakit_turleri_v1")
 
     st.markdown("**Kat istasyonu eşanjör kapasiteleri**")
     _k1, _k2, _k3 = st.columns(3)
