@@ -451,14 +451,6 @@ def _proje_widget_anahtari_mi(anahtar):
         or anahtar.startswith("mahal_excel_kaldir_v")
         or anahtar.startswith("isi_kazanci_excel_yukle_widget_v")
         or anahtar.startswith("k_degeri_excel_yukle_widget_v")
-        # Excel kaldırma butonlarının eski proje kayıtlarından geri yüklenmesini engelle.
-        or anahtar.startswith("_mahal_excel_kaldir_v")
-        or anahtar.startswith("_isi_kazanci_excel_kaldir_v")
-        or anahtar.startswith("_k_degeri_excel_kaldir_v")
-        # Excel yükleyici widget anahtarları proje verisi değildir.
-        or anahtar.startswith("_mahal_excel_yukle_widget_v")
-        or anahtar.startswith("_isi_kazanci_excel_yukle_widget_v")
-        or anahtar.startswith("_k_degeri_excel_yukle_widget_v")
     ):
         return True
     if "_btn_" in anahtar or anahtar.endswith("_btn"):
@@ -2573,20 +2565,45 @@ with _t_genel:
     st.session_state.setdefault("rej_gunes_ist_v68", "60/40")
     rej_boyler = st.session_state.get("rej_boyler_v53", "80/60")
 
-    # Proje ilk açıldığında Bölüm 4 seçimi varsayılan/ana kaynak kabul edilir.
-    # Sonraki değişiklikler iki yöndeki widget callback'leriyle senkron tutulur.
-    if not st.session_state.get("_isitma_bolum4_esitlendi_v1", False):
-      _ilk_secimler = st.session_state.get("sec_kalorifer_akiskan_v1", ["80/60"])
-      _ilk_rejim = next((x for x in _ilk_secimler if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]), "80/60")
-      st.session_state["isitma_rejim_v1"] = _ilk_rejim
-      st.session_state["_isitma_bolum4_esitlendi_v1"] = True
+    # 4. ve 8. bölüm aynı ısıtma seçimlerini kullanır. Callback'ler
+    # Streamlit yeniden çiziminden ÖNCE çalıştığı için iki yönlü senkronizasyon
+    # widget anahtarlarına güvenli biçimde uygulanır.
+    _ISITMA_REJIMLERI_ES = ["80/60", "70/50", "60/40", "50/30", "50/40"]
+    _ISITMA_AKISKANLARI_ES = [
+        "Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"
+    ]
 
     def _bolum4_kalorifer_degisti():
-      """Bölüm 4 kalorifer rejimini Isıtma sekmesine aktar."""
-      _secimler = st.session_state.get("sec_kalorifer_akiskan_v1", [])
-      _rejim = next((x for x in _secimler if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]), None)
-      if _rejim:
-        st.session_state["isitma_rejim_v1"] = _rejim
+        secimler = st.session_state.get("sec_kalorifer_akiskan_v1", [])
+        rejim = next((x for x in secimler if x in _ISITMA_REJIMLERI_ES), None)
+        if rejim:
+            st.session_state["isitma_rejim_v1"] = rejim
+
+    def _bolum8_isitma_rejimi_degisti():
+        rejim = st.session_state.get("isitma_rejim_v1", "80/60")
+        mevcut = st.session_state.get("sec_kalorifer_akiskan_v1", [])
+        akiskanlar = [x for x in mevcut if x in _ISITMA_AKISKANLARI_ES]
+        st.session_state["sec_kalorifer_akiskan_v1"] = [rejim] + akiskanlar
+
+    def _bolum4_isitici_degisti(anahtar, eleman):
+        secili = bool(st.session_state.get(anahtar, False))
+        mevcut = list(st.session_state.get("isitma_isitici_elemanlar_v1", []))
+        if secili and eleman not in mevcut:
+            mevcut.append(eleman)
+        elif not secili and eleman in mevcut:
+            mevcut.remove(eleman)
+        st.session_state["isitma_isitici_elemanlar_v1"] = mevcut
+
+    def _bolum8_isiticilar_degisti():
+        secimler = st.session_state.get("isitma_isitici_elemanlar_v1", [])
+        eslesmeler = {
+            "chk_kalorifer": "PKKP panel radyatör",
+            "chk_fco_ist": "Fan-coil",
+            "chk_doseme": "Döşemeden ısıtma tesisatı",
+            "chk_ks_ist": "Klima santrali",
+        }
+        for anahtar, eleman in eslesmeler.items():
+            st.session_state[anahtar] = eleman in secimler
 
     if bolum_4_aktif:
       # --- 4. SEKME / BÖLÜM: TESİSTE KULLANILACAK ISI İLETİM AKIŞKANLARI ---
@@ -2644,12 +2661,14 @@ with _t_genel:
 
       with col1:
         chk_kalorifer = st.checkbox(
-            "1. Kalorifer tesisatı", key="chk_kalorifer", value=True
+            "1. Kalorifer tesisatı", key="chk_kalorifer", value=True,
+            on_change=_bolum4_isitici_degisti,
+            args=("chk_kalorifer", "PKKP panel radyatör",),
         )
         sec_kalorifer = st.multiselect(
             "Kalorifer Rejimi / Isı İletim Akışkanı:",
             sicaklik_secenekleri + ["Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"],
-            default=[st.session_state.get("isitma_rejim_v1", "80/60"), "Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"],
+            default=["80/60", "Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"],
             key="sec_kalorifer_akiskan_v1",
             on_change=_bolum4_kalorifer_degisti,
         )
@@ -2686,7 +2705,9 @@ with _t_genel:
             )
 
         chk_fco_ist = st.checkbox(
-            "2. Fan-Coil ısıtma tesisatı", key="chk_fco_ist", value=True
+            "2. Fan-Coil ısıtma tesisatı", key="chk_fco_ist", value=True,
+            on_change=_bolum4_isitici_degisti,
+            args=("chk_fco_ist", "Fan-coil",),
         )
         rej_fco_ist = st.selectbox(
             "Fan-Coil Isıtma Rejimi:", sicaklik_secenekleri, index=0
@@ -2700,7 +2721,9 @@ with _t_genel:
         )
 
         chk_ks_ist = st.checkbox(
-            "4. Klima santrali ısıtma tesisatı", key="chk_ks_ist", value=True
+            "4. Klima santrali ısıtma tesisatı", key="chk_ks_ist", value=True,
+            on_change=_bolum4_isitici_degisti,
+            args=("chk_ks_ist", "Klima santrali",),
         )
         sec_ks_ist = st.multiselect(
             "Klima Santrali Isıtma Rejimi / Isı İletim Akışkanı:",
@@ -2771,7 +2794,9 @@ with _t_genel:
         st.session_state["akiskan_k_sicak_elektrik"] = "Elektrik" in sec_k_sicak
 
         chk_doseme = st.checkbox(
-            "8. Döşemeden ısıtma tesisatı", key="chk_doseme", value=True
+            "8. Döşemeden ısıtma tesisatı", key="chk_doseme", value=True,
+            on_change=_bolum4_isitici_degisti,
+            args=("chk_doseme", "Döşemeden ısıtma tesisatı",),
         )
         rej_doseme = st.selectbox(
             "Döşemeden Isıtma Rejimi:", sicaklik_secenekleri, index=4
