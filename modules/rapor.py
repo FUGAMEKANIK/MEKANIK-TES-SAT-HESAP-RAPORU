@@ -4457,21 +4457,35 @@ if _rapor_olustur_sidebar:
 
           # K değeri tablosu: Genel Bina Bilgileri bölümünden yüklenen Excel'den
           # okunur ve 8.1 genel notlarının hemen altına eklenir.
+          # Excel okuma hataları artık sessizce yutulmaz; dosya adı ve hata
+          # Streamlit ekranında gösterilir.
           _k_excel_bytes = st.session_state.get("_k_degeri_excel_bytes_v1")
+          _k_dosya_adi = str(st.session_state.get("_k_degeri_excel_adi_v1", "") or "")
           if _k_excel_bytes:
               try:
-                  _k_dosya_adi = str(st.session_state.get("_k_degeri_excel_adi_v1", "")).lower()
+                  _k_raw = bytes(_k_excel_bytes)
                   _k_engine = (
                       "xlrd"
-                      if _k_dosya_adi.endswith(".xls") and not _k_dosya_adi.endswith(".xlsx")
+                      if _k_dosya_adi.lower().endswith(".xls")
+                      and not _k_dosya_adi.lower().endswith(".xlsx")
                       else "openpyxl"
                   )
-                  _k_df = pd.read_excel(
-                      io.BytesIO(bytes(_k_excel_bytes)),
-                      header=None,
-                      dtype=object,
-                      engine=_k_engine,
-                  )
+                  try:
+                      _k_df = pd.read_excel(
+                          io.BytesIO(_k_raw), header=None, dtype=object, engine=_k_engine
+                      )
+                  except Exception as _k_first_error:
+                      # Bazı kullanıcılar .xls uzantılı dosyayı aslında xlsx
+                      # biçiminde kaydedebiliyor. Dosya imzasına göre ikinci
+                      # okuyucuyu dene; gerçek .xls için xlrd gereklidir.
+                      _k_other_engine = "openpyxl" if _k_engine == "xlrd" else "xlrd"
+                      try:
+                          _k_df = pd.read_excel(
+                              io.BytesIO(_k_raw), header=None, dtype=object,
+                              engine=_k_other_engine
+                          )
+                      except Exception:
+                          raise _k_first_error
 
                   def _k_norm(_value):
                       if _value is None:
@@ -4482,21 +4496,47 @@ if _rapor_olustur_sidebar:
                       except Exception:
                           pass
                       _value = str(_value).strip().lower()
-                      _tr_map = str.maketrans({"ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "²": "2"})
-                      return _value.replace("i̇", "i").translate(_tr_map)
+                      _tr_map = str.maketrans({
+                          "ı": "i", "ş": "s", "ğ": "g", "ü": "u",
+                          "ö": "o", "ç": "c", "²": "2"
+                      })
+                      return _value.replace("i̇", "i").translate(_tr_map).replace(" ", "")
 
                   _k_header_idx = None
                   _k_cols = None
                   for _k_ri in range(len(_k_df)):
                       _k_row = [_k_norm(v) for v in _k_df.iloc[_k_ri].tolist()]
                       _k_symbol_col = next((j for j, v in enumerate(_k_row) if "isareti" in v), None)
-                      _k_desc_col = next((j for j, v in enumerate(_k_row) if "aciklama" in v), None)
-                      _k_w_col = next((j for j, v in enumerate(_k_row) if "w/m2" in v or "w/m²" in v), None)
+                      _k_desc_col = next((j for j, v in enumerate(_k_row) if "aciklamasi" in v or "aciklama" in v), None)
+                      _k_w_col = next((j for j, v in enumerate(_k_row) if "w/m2" in v), None)
                       _k_kcal_col = next((j for j, v in enumerate(_k_row) if "kcal" in v), None)
                       if None not in (_k_symbol_col, _k_desc_col, _k_w_col, _k_kcal_col):
                           _k_header_idx = _k_ri
                           _k_cols = (_k_symbol_col, _k_desc_col, _k_w_col, _k_kcal_col)
                           break
+
+                  def _k_num(_value):
+                      if _value is None:
+                          return None
+                      try:
+                          if pd.isna(_value):
+                              return None
+                      except Exception:
+                          pass
+                      if isinstance(_value, (int, float)):
+                          return float(_value)
+                      _s = str(_value).strip().replace(" ", "")
+                      if not _s:
+                          return None
+                      # Türkçe ondalık virgülü ve binlik ayırıcıyı destekle.
+                      if "," in _s and "." in _s:
+                          _s = _s.replace(".", "").replace(",", ".")
+                      else:
+                          _s = _s.replace(",", ".")
+                      try:
+                          return float(_s)
+                      except (TypeError, ValueError):
+                          return None
 
                   _k_records = []
                   if _k_header_idx is not None:
@@ -4510,10 +4550,11 @@ if _rapor_olustur_sidebar:
                               _k_symbol_empty = _k_symbol is None or str(_k_symbol).strip() == ""
                           if _k_symbol_empty:
                               continue
-                          try:
-                              _k_w_num = float(str(_k_w).replace(",", ".")) if _k_w is not None and not pd.isna(_k_w) else None
-                              _k_kcal_num = float(str(_k_kcal).replace(",", ".")) if _k_kcal is not None and not pd.isna(_k_kcal) else None
-                          except (TypeError, ValueError):
+                          _k_w_num = _k_num(_k_w)
+                          _k_kcal_num = _k_num(_k_kcal)
+                          # Excel altındaki firma/imza satırları da ilk sütunda
+                          # metin içerdiğinden, K sütunları boş olan satırları alma.
+                          if _k_w_num is None and _k_kcal_num is None:
                               continue
                           _k_records.append((
                               str(_k_symbol).strip(),
@@ -4528,33 +4569,54 @@ if _rapor_olustur_sidebar:
                           "Detaylı inceleme için ısı yalıtım raporuna bakınız."
                       )
                       _k_intro.paragraph_format.space_before = Pt(4)
+                      _k_intro.paragraph_format.space_after = Pt(4)
                       _k_table = doc.add_table(rows=1, cols=4)
                       _k_table.style = "Table Grid"
+                      _k_table.alignment = WD_TABLE_ALIGNMENT.CENTER
                       _k_table.autofit = True
                       _k_headers = ["İşareti", "Açıklaması", "K (W/m²K)", "K (Kcal/hm²°C)"]
                       for _k_ci, _k_text in enumerate(_k_headers):
                           _k_cell = _k_table.rows[0].cells[_k_ci]
                           _k_cell.text = _k_text
-                          for _k_run in _k_cell.paragraphs[0].runs:
-                              _k_run.bold = True
+                          for _k_p in _k_cell.paragraphs:
+                              _k_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                              for _k_run in _k_p.runs:
+                                  _k_run.bold = True
+                      # Başlık satırını sayfa devamında da tekrar et.
+                      _k_trpr = _k_table.rows[0]._tr.get_or_add_trPr()
+                      _k_repeat = OxmlElement("w:tblHeader")
+                      _k_repeat.set(qn("w:val"), "true")
+                      _k_trpr.append(_k_repeat)
                       for _k_record in _k_records:
                           _k_cells = _k_table.add_row().cells
                           _k_cells[0].text = _k_record[0]
                           _k_cells[1].text = _k_record[1]
                           _k_cells[2].text = "" if _k_record[2] is None else f"{_k_record[2]:.2f}"
                           _k_cells[3].text = "" if _k_record[3] is None else f"{_k_record[3]:.2f}"
-                          for _k_cell in _k_cells:
+                          for _k_ci, _k_cell in enumerate(_k_cells):
+                              _k_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                               for _k_p in _k_cell.paragraphs:
                                   _k_p.paragraph_format.space_after = Pt(0)
+                                  if _k_ci in (0, 2, 3):
+                                      _k_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
                                   for _k_run in _k_p.runs:
                                       _k_run.font.name = "Arial"
                                       _k_run.font.size = Pt(9)
                       for _k_cell in _k_table.rows[0].cells:
-                          for _k_run in _k_cell.paragraphs[0].runs:
-                              _k_run.font.name = "Arial"
-                              _k_run.font.size = Pt(9)
+                          _k_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                          for _k_p in _k_cell.paragraphs:
+                              for _k_run in _k_p.runs:
+                                  _k_run.font.name = "Arial"
+                                  _k_run.font.size = Pt(9)
+                  else:
+                      st.warning(
+                          f"K değeri Excel dosyasında beklenen sütun başlıkları veya veri satırları bulunamadı: {_k_dosya_adi}"
+                      )
               except Exception as _k_err:
-                  print(f"K değeri tablosu rapora eklenemedi: {_k_err}")
+                  st.error(
+                      f"K değeri tablosu rapora eklenemedi ({_k_dosya_adi}): {_k_err}. "
+                      "Excel .xls biçimindeyse requirements.txt içinde xlrd>=2.0.1 kurulu olmalıdır."
+                  )
 
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
