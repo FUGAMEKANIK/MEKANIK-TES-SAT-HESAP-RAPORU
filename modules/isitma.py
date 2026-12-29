@@ -76,6 +76,20 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     if st.session_state.get("chk_ks_ist", False): _isitici_varsayilan.append("Klima santrali")
     if not _isitici_varsayilan: _isitici_varsayilan = ["PKKP panel radyatör"]
     st.multiselect("Isıtıcı elemanlar", ["PKKP panel radyatör", "Döküm radyatör", "Elektrikli panel radyatör", "Döşemeden ısıtma tesisatı", "Sıcak hava apareyi", "Fan-coil", "VRF klima tesisatı", "Klima santrali", "Split klima"], default=st.session_state.get("isitma_isitici_elemanlar_v1", _isitici_varsayilan), key="isitma_isitici_elemanlar_v1")
+    st.multiselect(
+        "Zonlar",
+        [
+            "PKKP panel radyatör",
+            "Döküm radyatör",
+            "Elektrikli panel radyatör",
+            "Döşemeden ısıtma tesisatı",
+            "Sıcak hava apareyi",
+            "Fan-Coil",
+        ],
+        default=st.session_state.get("isitma_zonlari_v1", []),
+        key="isitma_zonlari_v1",
+        help="Isıtma tesisatında kullanılacak zonları seçiniz. Birden fazla zon seçilebilir.",
+    )
     st.multiselect("Kapalı / açık genleşme sistemi", ["Kapalı genleşme sistemi", "Açık genleşme sistemi"], default=st.session_state.get("isitma_genlesme_tipi_v1", ["Kapalı genleşme sistemi"]), key="isitma_genlesme_tipi_v1")
     st.multiselect("Yakıt türü", ["Doğalgaz", "Motorin", "Kömür"], default=st.session_state.get("isitma_yakit_turleri_v1", ["Doğalgaz"]), key="isitma_yakit_turleri_v1")
 
