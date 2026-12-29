@@ -43,10 +43,15 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         _varsayilan = [True] * len(_maddeler)
     _secimler = []
     with st.expander("Rapor maddelerini seç", expanded=False):
-        _c1, _c2 = st.columns(2)
+        # Maddeler sıhhi tesisat bölümündeki gibi tek sütunda, alt alta gösterilir.
         for _i, _madde in enumerate(_maddeler):
-            with (_c1 if _i % 2 == 0 else _c2):
-                _secimler.append(st.checkbox(_madde, value=bool(_varsayilan[_i]), key=f"isitma_genel_madde_{_i}_v1"))
+            _secimler.append(
+                st.checkbox(
+                    _madde,
+                    value=bool(_varsayilan[_i]),
+                    key=f"isitma_genel_madde_{_i}_v1",
+                )
+            )
     st.session_state["isitma_genel_notlar_v1"] = _secimler
 
     st.markdown("**Isıtma ve güneş enerjisi rejimleri**")
