@@ -76,13 +76,18 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     st.text_input("Isıtma sıcak suyunun hazırlandığı bölüm / mahal adı", key="isitma_hazirlandigi_yer_v1", placeholder="Örn. Kazan Dairesi - B1 Kat")
     st.multiselect("Isı merkezi / cihazların bulunduğu hacim", ["Isı merkezi", "Teknik hacim", "Kazan dairesi"], default=st.session_state.get("isitma_kaynak_hacim_v1", ["Kazan dairesi"]), key="isitma_kaynak_hacim_v1")
     st.multiselect("Kazan tipi", ["Yer tipi premix brülörlü gaz yakıtlı yoğuşmalı", "Duvar tipi premix brülörlü gaz yakıtlı yoğuşmalı", "Gaz yakıtlı yer tipi üç geçişli skoç tip", "Sıvı yakıtlı yer tipi üç geçişli skoç tip", "Katı yakıtlı yer tipi üç geçişli skoç tip"], default=st.session_state.get("isitma_kazan_tipleri_v1", ["Yer tipi premix brülörlü gaz yakıtlı yoğuşmalı"]), key="isitma_kazan_tipleri_v1")
-    st.selectbox(
+    _ekipman_varsayilan = st.session_state.get(
+        "isitma_kazan_kollektor_ekipmanlari_v2",
+        [st.session_state.get("isitma_kazan_kollektor_ekipmani_v1", "Plakalı eşanjör")],
+    )
+    if isinstance(_ekipman_varsayilan, str):
+        _ekipman_varsayilan = [_ekipman_varsayilan]
+    st.multiselect(
         "Kazanlar ile genel basma kollektörü arasındaki ekipman",
         ["Plakalı eşanjör", "Denge tankı"],
-        index=["Plakalı eşanjör", "Denge tankı"].index(
-            st.session_state.get("isitma_kazan_kollektor_ekipmani_v1", "Plakalı eşanjör")
-        ),
-        key="isitma_kazan_kollektor_ekipmani_v1",
+        default=_ekipman_varsayilan,
+        key="isitma_kazan_kollektor_ekipmanlari_v2",
+        help="Plakalı eşanjör ve denge tankını ayrı ayrı veya birlikte seçebilirsiniz.",
     )
     _isitici_varsayilan = []
     if st.session_state.get("chk_kalorifer", True): _isitici_varsayilan.append("PKKP panel radyatör")
@@ -100,6 +105,7 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
             "Döşemeden ısıtma tesisatı",
             "Sıcak hava apareyi",
             "Fan-Coil",
+            "Klima santrali",
         ],
         default=st.session_state.get("isitma_zonlari_v1", []),
         key="isitma_zonlari_v1",
