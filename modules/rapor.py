@@ -4447,10 +4447,12 @@ if _rapor_olustur_sidebar:
               "Kat istasyonu kapasiteleri daire banyo sayıları ve ısıtma sıcak suyu rejimine göre belirlenecektir. Kat istasyonu eşanjör kapasiteleri 3 banyolu daireler için " + f"{st.session_state.get('isitma_kat_ist_3_banyo_v1', 55)} kW, 2 banyolu daireler için " + f"{st.session_state.get('isitma_kat_ist_2_banyo_v1', 45)} kW, 1 banyolu daireler için " + f"{st.session_state.get('isitma_kat_ist_1_banyo_v1', 35)} kW olarak alınacaktır.",
               "Kazan dairesinde kullanılan tüm cihaz ve ekipmanlar için maksimum %10 emniyet uygulanacaktır.",
               "Tüm ısıtma tesisatı imalatı bittikten sonra flushing (boru içi partikül temizleme işlemi) yapılacaktır.",
+              "Bina tüm yönlerde açık ve serbest kabul edilmiştir.",
           ]
           _ivals = st.session_state.get("isitma_genel_notlar_v1", [True] * len(_imaddeler))
           for _ii, _imadde in enumerate(_imaddeler):
-              if _ii < len(_ivals) and bool(_ivals[_ii]):
+              # Yeni eklenen madde, eski kayıtlı seçim listelerinde de varsayılan seçili kabul edilir.
+              if (_ii < len(_ivals) and bool(_ivals[_ii])) or (_ii == len(_imaddeler) - 1 and _ii >= len(_ivals)):
                   doc.add_paragraph(_imadde, style="List Bullet")
 
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
