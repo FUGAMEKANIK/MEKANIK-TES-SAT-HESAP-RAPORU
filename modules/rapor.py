@@ -4454,6 +4454,63 @@ if _rapor_olustur_sidebar:
                   if _i < len(_isitma_secimler) and _isitma_secimler[_i]:
                       doc.add_paragraph("• " + _madde)
 
+
+      # -----------------------------------------------------------------------
+      # 8. ISITMA TESİSATI - 8.1 GENEL BİLGİLER
+      # 7.1 Yangın Tesisatı ile aynı başlık ve kalın madde işareti biçimi.
+      # -----------------------------------------------------------------------
+      if st.session_state.get("rapor_bolum_8", True) and st.session_state.get("rapor_bolum_81", True):
+          ana_baslik_ekle("8. ISITMA TESİSATI")
+          doc.add_heading("8.1 GENEL BİLGİLER", level=2)
+
+          _ir = st.session_state.get("isitma_rejim_v1", "80/60")
+          _igr = st.session_state.get("isitma_gunes_rejim_v1", "60/50")
+          _iyer = str(st.session_state.get("isitma_hazirlandigi_yer_v1", "") or "").strip()
+          _ihacim = st.session_state.get("isitma_kaynak_hacim_v1", ["Kazan dairesi"])
+          _ikazan = st.session_state.get("isitma_kazan_tipleri_v1", [])
+          _iisitici = st.session_state.get("isitma_isitici_elemanlar_v1", [])
+          _igenlesme = st.session_state.get("isitma_genlesme_tipi_v1", ["Kapalı genleşme sistemi"])
+          _iyakit = st.session_state.get("isitma_yakit_turleri_v1", [])
+
+          _imaddeler = [
+              "Binanın ısı yalıtım ve enerji etütleri TS 825'te belirtilen kurallara uygun şekilde hazırlanacaktır.",
+              "Binada mevcut, ısı kaybeden tüm yapı elemanlarında yalıtım şartları kontrol edilecek; Binalarda Enerji Performansı Yönetmeliği şartları sağlanacaktır.",
+              f"Isıtma sistemi {_ir} °C sıcak sulu, pompalı, alttan dağıtıp alttan toplamalı olarak tasarlanacaktır.",
+              f"Güneş enerjisi sistemi {_igr} °C sıcak sulu olarak tasarlanacaktır.",
+              "Isıtıcı verimleri DIN 4703'e uygun olarak seçilecektir.",
+              "Yapının ihtiyacı olan "
+              + f"{_ir} °C ısıtma sıcak suyu"
+              + (f", {_iyer} mahallinde" if _iyer else "")
+              + (f", {', '.join(_ihacim)} içerisinde" if _ihacim else "")
+              + (f", {', '.join(_ikazan)} kazanlar vasıtasıyla hazırlanacaktır." if _ikazan else " hazırlanacaktır."),
+              "Isıtma sistemi kazanları ile genel basma kollektörü arasına, mekanik tesisatı korumak ve yüksek basınca karşı önlem almak amacıyla plakalı eşanjör planlanacaktır.",
+              "Isıtıcı eleman olarak " + (", ".join(_iisitici) if _iisitici else "proje kapsamında seçilecek ısıtıcı elemanlar") + " kullanılacaktır.",
+              "Tesisat dağılım ve toplamaları ısı santralinden başlayarak mekanik odalara ulaştırılacak; ilgili ısıtıcı zonlarına pompa ile sirkülasyon sağlanacaktır.",
+              "Radyatör sistemi döşemeden kılıflı boru ve kat kollektörleriyle dağıtılacaktır.",
+              "Radyatör kılıflı boru kollektörleri girişinde debi, sıcaklık ve basıncı dengelemek için akış limitlemeli fark basınç kontrol vanası kullanılacaktır.",
+              "Her daire girişinde ultrasonik kalorimetre planlanacaktır.",
+              "Tüm radyatör girişlerine termostatik vana konulacaktır.",
+              "Fan-coil ve klima santrali ısıtma dönüş hatlarında kombine diyaframlı denge vanaları kullanılacaktır.",
+              "Kazan dairesindeki sirkülasyon pompalarının girişlerinde üç yollu motorlu vanalar kullanılacak; otomatik kontrol ekipmanları ve dış / iç hava kompanzasyonu ile enerji ekonomisi sağlayacak şekilde düzenlenecektir.",
+              "Kolon uç noktalarına hava tüpleri konularak otomatik hava atma cihazları ile sistemin havası alınacaktır.",
+              "Isıtma vanaları üzerinde izolasyon ceketleri oluşturulacaktır.",
+              "Tüm sirkülasyon pompaları frekans kontrollü seçilecektir.",
+              (", ".join(_igenlesme) if _igenlesme else "Genleşme sistemi proje şartlarına uygun seçilecektir.") + " uygulanacaktır.",
+              "Yakıt olarak " + (", ".join(_iyakit) if _iyakit else "proje kapsamında belirlenecek yakıt") + " kullanılacaktır.",
+              "Kat istasyonu kapasiteleri daire banyo sayıları ve ısıtma sıcak suyu rejimine göre belirlenecektir. Kat istasyonu eşanjör kapasiteleri 3 banyolu daireler için "
+              + f"{st.session_state.get('isitma_kat_ist_3_banyo_v1', 55)} kW, 2 banyolu daireler için "
+              + f"{st.session_state.get('isitma_kat_ist_2_banyo_v1', 45)} kW, 1 banyolu daireler için "
+              + f"{st.session_state.get('isitma_kat_ist_1_banyo_v1', 35)} kW olarak alınacaktır.",
+              "Kazan dairesinde kullanılan tüm cihaz ve ekipmanlar için maksimum %10 emniyet uygulanacaktır.",
+              "Tüm ısıtma tesisatı imalatı bittikten sonra flushing (boru içi partikül temizleme işlemi) yapılacaktır.",
+          ]
+          _ivals = st.session_state.get("isitma_genel_notlar_v1", [True] * len(_imaddeler))
+          for _ii, _imadde in enumerate(_imaddeler):
+              if _ii < len(_ivals) and bool(_ivals[_ii]):
+                  _ip = doc.add_paragraph()
+                  _irun = _ip.add_run("• " + _imadde)
+                  _irun.bold = True
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
