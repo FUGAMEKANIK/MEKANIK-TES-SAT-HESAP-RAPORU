@@ -12,10 +12,24 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     if _gunes_rejim not in ["80/60", "70/50", "60/40", "50/30", "50/40"]:
         _gunes_rejim = "60/40"
 
+    def _isitma_rejimi_degisti():
+        """Isıtma sekmesindeki rejim değişikliğini Bölüm 4'e geri aktar."""
+        _yeni_rejim = st.session_state.get("isitma_rejim_v1", _kalorifer_rejim)
+        _mevcut = list(st.session_state.get("sec_kalorifer_akiskan_v1", []))
+        _rejimler = ["80/60", "70/50", "60/40", "50/30", "50/40"]
+        _mevcut = [x for x in _mevcut if x not in _rejimler]
+        st.session_state["sec_kalorifer_akiskan_v1"] = [_yeni_rejim] + _mevcut
+
+    # İlk açılışta Bölüm 4 seçimi esas alınır; sonrasında iki alan callback ile eşitlenir.
+    _aktif_rejim = st.session_state.get("isitma_rejim_v1", _kalorifer_rejim)
+    if _aktif_rejim not in ["80/60", "70/50", "60/40", "50/30", "50/40"]:
+        _aktif_rejim = _kalorifer_rejim
+        st.session_state["isitma_rejim_v1"] = _aktif_rejim
+
     st.markdown("**Isıtma ve güneş enerjisi rejimleri**")
     _r1, _r2 = st.columns(2)
     with _r1:
-        st.selectbox("Isıtma sistemi sıcaklık rejimi (°C)", ["80/60", "70/50", "60/40", "50/30", "50/40"], index=["80/60", "70/50", "60/40", "50/30", "50/40"].index(st.session_state.get("isitma_rejim_v1", _kalorifer_rejim)) if st.session_state.get("isitma_rejim_v1", _kalorifer_rejim) in ["80/60", "70/50", "60/40", "50/30", "50/40"] else 0, key="isitma_rejim_v1")
+        st.selectbox("Isıtma sistemi sıcaklık rejimi (°C)", ["80/60", "70/50", "60/40", "50/30", "50/40"], index=["80/60", "70/50", "60/40", "50/30", "50/40"].index(_aktif_rejim), key="isitma_rejim_v1", on_change=_isitma_rejimi_degisti)
     with _r2:
         st.selectbox("Güneş enerjisi sıcaklık rejimi (°C)", ["60/50", "60/40", "50/40", "80/60"], index=["60/50", "60/40", "50/40", "80/60"].index(st.session_state.get("isitma_gunes_rejim_v1", "60/50")), key="isitma_gunes_rejim_v1")
 
@@ -107,7 +121,7 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     if not st.session_state.get("isitma_secim_varsayilanlari_guncellendi_v2", False):
         _varsayilan[3] = False
         _varsayilan[11] = False
-        _varsayilan[20] = False
+        _varsayilan[20] = Fals
         st.session_state["isitma_genel_madde_3_v1"] = False
         st.session_state["isitma_genel_madde_11_v1"] = False
         st.session_state["isitma_genel_madde_20_v1"] = False
