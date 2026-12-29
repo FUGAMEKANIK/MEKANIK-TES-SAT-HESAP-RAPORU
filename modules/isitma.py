@@ -33,6 +33,13 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
             st.session_state[_key] = _eleman in _secimler
         st.session_state["_isitma_eleman_son_kaynak_v1"] = "bolum8"
 
+    _isitici_varsayilan = []
+    if st.session_state.get("chk_kalorifer", True): _isitici_varsayilan.append("PKKP panel radyatör")
+    if st.session_state.get("chk_fco_ist", False): _isitici_varsayilan.append("Fan-coil")
+    if st.session_state.get("chk_doseme", False): _isitici_varsayilan.append("Döşemeden ısıtma tesisatı")
+    if st.session_state.get("chk_ks_ist", False): _isitici_varsayilan.append("Klima santrali")
+    if not _isitici_varsayilan: _isitici_varsayilan = ["PKKP panel radyatör"]
+
     # İlk açılışta ve 4. bölümden değişiklik geldiğinde, ilgili dört eleman
     # 4. bölümdeki seçimlerle eşitlenir; diğer elle eklenmiş elemanlar korunur.
     if st.session_state.get("_isitma_eleman_son_kaynak_v1") != "bolum8":
@@ -70,12 +77,6 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         key="isitma_kazan_kollektor_ekipmanlari_v2",
         help="Plakalı eşanjör ve denge tankını ayrı ayrı veya birlikte seçebilirsiniz.",
     )
-    _isitici_varsayilan = []
-    if st.session_state.get("chk_kalorifer", True): _isitici_varsayilan.append("PKKP panel radyatör")
-    if st.session_state.get("chk_fco_ist", False): _isitici_varsayilan.append("Fan-coil")
-    if st.session_state.get("chk_doseme", False): _isitici_varsayilan.append("Döşemeden ısıtma tesisatı")
-    if st.session_state.get("chk_ks_ist", False): _isitici_varsayilan.append("Klima santrali")
-    if not _isitici_varsayilan: _isitici_varsayilan = ["PKKP panel radyatör"]
     st.multiselect("Isıtıcı elemanlar", ["PKKP panel radyatör", "Döküm radyatör", "Elektrikli panel radyatör", "Döşemeden ısıtma tesisatı", "Sıcak hava apareyi", "Fan-coil", "VRF klima tesisatı", "Klima santrali", "Split klima"], default=st.session_state.get("isitma_isitici_elemanlar_v1", _isitici_varsayilan), key="isitma_isitici_elemanlar_v1", on_change=_8den_bolum4e_isitici_secimlerini_aktar)
     st.multiselect(
         "Zonlar",
