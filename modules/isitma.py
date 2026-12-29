@@ -42,12 +42,15 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     if len(_varsayilan) != len(_maddeler):
         _varsayilan = [True] * len(_maddeler)
 
-    # Ultrasonik kalorimetre maddesi (indeks 11) ilk açılışta seçili gelmesin.
-    # Eski sürümden kalan widget durumunu da bir defaya mahsus sıfırla.
-    if not st.session_state.get("isitma_ultrasonik_varsayilan_guncellendi_v1", False):
+    # Güneş enerjisi (indeks 3) ve ultrasonik kalorimetre (indeks 11)
+    # maddeleri ilk açılışta seçili gelmesin. Eski widget durumlarını
+    # bir defaya mahsus sıfırla.
+    if not st.session_state.get("isitma_secim_varsayilanlari_guncellendi_v2", False):
+        _varsayilan[3] = False
         _varsayilan[11] = False
+        st.session_state["isitma_genel_madde_3_v1"] = False
         st.session_state["isitma_genel_madde_11_v1"] = False
-        st.session_state["isitma_ultrasonik_varsayilan_guncellendi_v1"] = True
+        st.session_state["isitma_secim_varsayilanlari_guncellendi_v2"] = True
     _secimler = []
     with st.expander("Rapor maddelerini seç", expanded=False):
         _c1, _c2 = st.columns(2)
