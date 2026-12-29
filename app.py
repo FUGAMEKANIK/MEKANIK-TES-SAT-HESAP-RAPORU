@@ -1758,6 +1758,48 @@ bolum_635_aktif_ui = st.session_state.get("rapor_bolum_635", False)
 # ---------------------------------------------------------------------------
 # ALT GRUPLAR İÇİN TOPLU SEÇİM BUTONLARI
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# 4. BÖLÜM <-> 8. BÖLÜM ISITMA SEÇİMLERİ: TEK KAYNAKLI SENKRONİZASYON
+# ---------------------------------------------------------------------------
+_ISITMA_ELEMAN_ESLESMESI = (
+    ("chk_kalorifer", "PKKP panel radyatör"),
+    ("chk_fco_ist", "Fan-coil"),
+    ("chk_doseme", "Döşemeden ısıtma tesisatı"),
+    ("chk_ks_ist", "Klima santrali"),
+)
+_ISITMA_REJIMLERI = ("80/60", "70/50", "60/40", "50/30", "50/40")
+_ISITMA_AKISKANLARI = (
+    "Klima Gazı (R134A ve/veya R410A ve/veya R52)",
+    "Elektrik",
+)
+
+def _bolum4_isitma_elemanlarini_8e_aktar():
+    secimler = list(st.session_state.get("isitma_isitici_elemanlar_v1", []))
+    yonetilen = {eleman for _, eleman in _ISITMA_ELEMAN_ESLESMESI}
+    secimler = [x for x in secimler if x not in yonetilen]
+    for anahtar, eleman in _ISITMA_ELEMAN_ESLESMESI:
+        if st.session_state.get(anahtar, False):
+            secimler.append(eleman)
+    st.session_state["isitma_isitici_elemanlar_v1"] = secimler
+
+def _bolum4_kalorifer_rejimini_8e_aktar():
+    secimler = list(st.session_state.get("sec_kalorifer_akiskan_v1", []))
+    rejim = next((x for x in secimler if x in _ISITMA_REJIMLERI), None)
+    if rejim:
+        st.session_state["isitma_rejim_v1"] = rejim
+
+def _bolum8_isitma_rejimini_4e_aktar():
+    rejim = st.session_state.get("isitma_rejim_v1", "80/60")
+    secimler = list(st.session_state.get("sec_kalorifer_akiskan_v1", []))
+    secimler = [x for x in secimler if x not in _ISITMA_REJIMLERI]
+    secimler.insert(0, rejim)
+    st.session_state["sec_kalorifer_akiskan_v1"] = secimler
+
+def _bolum8_isitici_elemanlarini_4e_aktar():
+    secimler = set(st.session_state.get("isitma_isitici_elemanlar_v1", []))
+    for anahtar, eleman in _ISITMA_ELEMAN_ESLESMESI:
+        st.session_state[anahtar] = eleman in secimler
+
 def _toplu_secim_butonlari(anahtarlar, grup_adi=None):
     """Alt checkbox grubunu güvenli biçimde topluca seç/kaldır."""
     if not anahtarlar:
@@ -2594,29 +2636,13 @@ with _t_genel:
           "8 bar (175 °C)",
       ]
       kizgin_su_secenekleri = [
-          "120/90", "130/70", "140/90", "150/100", "160/110", "180/130",
+          "120/90",
+          "130/70",
+          "140/90",
+          "150/100",
+          "160/110",
+          "180/130",
       ]
-
-      def _bolum4_kalorifer_rejimini_8e_aktar():
-          _secimler = st.session_state.get("sec_kalorifer_akiskan_v1", [])
-          st.session_state["isitma_rejim_v1"] = next(
-              (x for x in _secimler if x in sicaklik_secenekleri), "80/60"
-          )
-          st.session_state["_isitma_rejim_son_kaynak_v1"] = "bolum4"
-
-      def _bolum4_isitici_secimlerini_8e_aktar():
-          _secimler = list(st.session_state.get("isitma_isitici_elemanlar_v1", []))
-          _harita = [("chk_kalorifer", "PKKP panel radyatör"),
-                     ("chk_fco_ist", "Fan-coil"),
-                     ("chk_doseme", "Döşemeden ısıtma tesisatı"),
-                     ("chk_ks_ist", "Klima santrali")]
-          for _key, _eleman in _harita:
-              if st.session_state.get(_key, False) and _eleman not in _secimler:
-                  _secimler.append(_eleman)
-              elif not st.session_state.get(_key, False) and _eleman in _secimler:
-                  _secimler.remove(_eleman)
-          st.session_state["isitma_isitici_elemanlar_v1"] = _secimler
-          st.session_state["_isitma_eleman_son_kaynak_v1"] = "bolum4"
 
       akiskan_keys = [
           "chk_kalorifer",
@@ -2638,7 +2664,7 @@ with _t_genel:
       with col1:
         chk_kalorifer = st.checkbox(
             "1. Kalorifer tesisatı", key="chk_kalorifer", value=True,
-            on_change=_bolum4_isitici_secimlerini_8e_aktar,
+            on_change=_bolum4_isitma_elemanlarini_8e_aktar
         )
         sec_kalorifer = st.multiselect(
             "Kalorifer Rejimi / Isı İletim Akışkanı:",
@@ -2681,7 +2707,7 @@ with _t_genel:
 
         chk_fco_ist = st.checkbox(
             "2. Fan-Coil ısıtma tesisatı", key="chk_fco_ist", value=True,
-            on_change=_bolum4_isitici_secimlerini_8e_aktar,
+            on_change=_bolum4_isitma_elemanlarini_8e_aktar
         )
         rej_fco_ist = st.selectbox(
             "Fan-Coil Isıtma Rejimi:", sicaklik_secenekleri, index=0
@@ -2696,7 +2722,7 @@ with _t_genel:
 
         chk_ks_ist = st.checkbox(
             "4. Klima santrali ısıtma tesisatı", key="chk_ks_ist", value=True,
-            on_change=_bolum4_isitici_secimlerini_8e_aktar,
+            on_change=_bolum4_isitma_elemanlarini_8e_aktar
         )
         sec_ks_ist = st.multiselect(
             "Klima Santrali Isıtma Rejimi / Isı İletim Akışkanı:",
@@ -2768,7 +2794,7 @@ with _t_genel:
 
         chk_doseme = st.checkbox(
             "8. Döşemeden ısıtma tesisatı", key="chk_doseme", value=True,
-            on_change=_bolum4_isitici_secimlerini_8e_aktar,
+            on_change=_bolum4_isitma_elemanlarini_8e_aktar
         )
         rej_doseme = st.selectbox(
             "Döşemeden Isıtma Rejimi:", sicaklik_secenekleri, index=4
