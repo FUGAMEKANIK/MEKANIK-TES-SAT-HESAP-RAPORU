@@ -2796,7 +2796,7 @@ run_fragment("yangin.py", globals())
 
 with _t_isitma:
     st.header("8. ISITMA TESİSATI")
-    st.info("Isıtma tesisatı modülü bu sekme altında yer alacaktır.")
+    run_fragment("isitma.py", globals())
 
 with _t_sogutma:
     st.header("9. SOĞUTMA TESİSATI")
