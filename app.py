@@ -449,6 +449,8 @@ def _proje_widget_anahtari_mi(anahtar):
         anahtar in _PROJE_WIDGET_KAYDETME_DISI_KEYS
         or anahtar.startswith("mahal_excel_yukle_widget_v")
         or anahtar.startswith("mahal_excel_kaldir_v")
+        or anahtar.startswith("isi_kazanci_excel_yukle_widget_v")
+        or anahtar.startswith("k_degeri_excel_yukle_widget_v")
     ):
         return True
     if "_btn_" in anahtar or anahtar.endswith("_btn"):
@@ -729,14 +731,17 @@ def _proje_sil(proje_id):
 
 
 def _mahal_excel_proje_gecisini_temizle():
-    """Önceki projenin mahal Excel'ini ve uploader seçimini yeni projeden ayır."""
-    st.session_state.pop("_mahal_excel_bytes_v1", None)
-    st.session_state.pop("_mahal_excel_adi_v1", None)
-    # Aynı file_uploader anahtarı kullanılırsa Streamlit önceki dosyayı
-    # yeni projede yeniden sunabilir. Sürümü artırarak boş uploader oluştur.
-    st.session_state["_mahal_excel_uploader_version"] = (
-        int(st.session_state.get("_mahal_excel_uploader_version", 1)) + 1
-    )
+    """Önceki projenin üç hesap Excel'ini ve uploader seçimlerini ayır."""
+    for _prefix in ("_mahal", "_isi_kazanci", "_k_degeri"):
+        st.session_state.pop(f"{_prefix}_excel_bytes_v1", None)
+        st.session_state.pop(f"{_prefix}_excel_adi_v1", None)
+    # Proje değişiminde eski UploadedFile nesnelerinin yeni projeye taşınmasını önle.
+    for _surum_key in (
+        "_mahal_excel_uploader_version",
+        "_isi_kazanci_excel_uploader_version",
+        "_k_degeri_excel_uploader_version",
+    ):
+        st.session_state[_surum_key] = int(st.session_state.get(_surum_key, 1)) + 1
 
 
 def _proje_yeni():
@@ -2101,53 +2106,74 @@ with _t_genel:
 
     st.header("1. Genel Bina Bilgileri")
 
-    # MAHAL LİSTESİ EXCEL YÜKLEME — yalnızca aktif projeye ait veri.
-    # Yükleyici, proje genel bilgileri başlığının altına taşınmıştır.
+    # HESAP EXCELLERİ — yalnızca açık olan projeye ait veriler.
+    # Üç dosya ayrı saklanır; proje kaydına bytes olarak dahil edilir.
     with st.container(border=True):
-        st.markdown("**📋 Mahal Listesi Excel Yükle**")
+        st.markdown("**📋 Hesap Excel Listeleri**")
         st.caption(
-            "Bu Excel yalnızca açık olan projeye kaydedilir. "
-            "A sütunu: Mahal No · B sütunu: Mahal Adı · F sütunu: Kat bilgisi."
+            "Yüklenen dosyalar yalnızca açık projeye kaydedilir. "
+            "Isı kaybı listesi mahal sıralamasında, ısı kazancı listesi "
+            "karşılaştırma tablosunda, K değeri listesi K değeri tablosunda kullanılır."
         )
-        _mahal_excel_uploader_version = int(
-            st.session_state.get("_mahal_excel_uploader_version", 1)
-        )
-        _mahal_excel_uploader_key = (
-            f"mahal_excel_yukle_widget_v{_mahal_excel_uploader_version}"
-        )
-        _mahal_excel_yuklenen = st.file_uploader(
-            "Mahal listesi Excel dosyasını seçin",
-            type=["xlsx", "xls"],
-            key=_mahal_excel_uploader_key,
-            help=(
-                "Yüklenen dosyadaki A sütunundan mahal numarası, "
-                "B sütunundan mahal adı, F sütunundan kat bilgisi alınır."
-            ),
-        )
-        if _mahal_excel_yuklenen is not None:
-            st.session_state["_mahal_excel_bytes_v1"] = (
-                _mahal_excel_yuklenen.getvalue()
-            )
-            st.session_state["_mahal_excel_adi_v1"] = _mahal_excel_yuklenen.name
-            st.success(f"Mahal listesi yüklendi: {_mahal_excel_yuklenen.name}")
-        elif st.session_state.get("_mahal_excel_bytes_v1"):
-            st.caption(
-                "Bu projeye kayıtlı mahal listesi: **"
-                + str(st.session_state.get("_mahal_excel_adi_v1", "Yüklenen Excel"))
-                + "**"
-            )
 
-        if st.session_state.get("_mahal_excel_bytes_v1"):
-            # Eski sürümden kalmış buton state'ini yeni widget çizilmeden temizle.
-            st.session_state.pop("mahal_excel_kaldir_v1", None)
-            _mahal_kaldir_widget_key = (
-                f"mahal_excel_kaldir_v{_mahal_excel_uploader_version}"
+        _excel_yukleyiciler = [
+            {
+                "baslik": "Isı Kaybı Listesi",
+                "prefix": "_mahal",
+                "surum": "_mahal_excel_uploader_version",
+                "widget": "mahal_excel_yukle_widget_v",
+                "yardim": "Mevcut mahal sıralaması için kullanılır. A: Mahal No, B: Mahal Adı, F: Kat bilgisi.",
+            },
+            {
+                "baslik": "Isı Kazancı Listesi",
+                "prefix": "_isi_kazanci",
+                "surum": "_isi_kazanci_excel_uploader_version",
+                "widget": "isi_kazanci_excel_yukle_widget_v",
+                "yardim": "Isı kaybı listesiyle eşleştirilerek ısı kaybı–ısı kazancı tablosunda kullanılır.",
+            },
+            {
+                "baslik": "K Değeri Listesi",
+                "prefix": "_k_degeri",
+                "surum": "_k_degeri_excel_uploader_version",
+                "widget": "k_degeri_excel_yukle_widget_v",
+                "yardim": "Rapor notlarının altında K değeri tablosu oluşturmak için kullanılır.",
+            },
+        ]
+
+        for _excel_bilgi in _excel_yukleyiciler:
+            _prefix = _excel_bilgi["prefix"]
+            _bytes_key = f"{_prefix}_excel_bytes_v1"
+            _adi_key = f"{_prefix}_excel_adi_v1"
+            _surum = int(st.session_state.get(_excel_bilgi["surum"], 1))
+            _widget_key = f'{_excel_bilgi["widget"]}{_surum}'
+
+            st.markdown(f"**{_excel_bilgi['baslik']}**")
+            _yuklenen_excel = st.file_uploader(
+                f"{_excel_bilgi['baslik']} Excel dosyasını seçin",
+                type=["xlsx", "xls"],
+                key=_widget_key,
+                help=_excel_bilgi["yardim"],
             )
-            st.button(
-                "🗑️ Bu projenin mahal listesini kaldır",
-                key=_mahal_kaldir_widget_key,
-                on_click=_mahal_excel_temizle_callback,
-            )
+            if _yuklenen_excel is not None:
+                st.session_state[_bytes_key] = _yuklenen_excel.getvalue()
+                st.session_state[_adi_key] = _yuklenen_excel.name
+                st.success(f"{_excel_bilgi['baslik']} yüklendi: {_yuklenen_excel.name}")
+            elif st.session_state.get(_bytes_key):
+                st.caption(
+                    "Bu projeye kayıtlı dosya: **"
+                    + str(st.session_state.get(_adi_key, "Yüklenen Excel"))
+                    + "**"
+                )
+
+            if st.session_state.get(_bytes_key):
+                if st.button(
+                    f"🗑️ { _excel_bilgi['baslik']} dosyasını kaldır",
+                    key=f"{_prefix}_excel_kaldir_v{_surum}",
+                ):
+                    st.session_state.pop(_bytes_key, None)
+                    st.session_state.pop(_adi_key, None)
+                    st.session_state[_excel_bilgi["surum"]] = _surum + 1
+                    st.rerun()
 
     # ------------------------------------------------------------------
     # GENEL BİNA BİLGİLERİ
