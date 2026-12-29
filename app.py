@@ -2565,6 +2565,21 @@ with _t_genel:
     st.session_state.setdefault("rej_gunes_ist_v68", "60/40")
     rej_boyler = st.session_state.get("rej_boyler_v53", "80/60")
 
+    # Proje ilk açıldığında Bölüm 4 seçimi varsayılan/ana kaynak kabul edilir.
+    # Sonraki değişiklikler iki yöndeki widget callback'leriyle senkron tutulur.
+    if not st.session_state.get("_isitma_bolum4_esitlendi_v1", False):
+      _ilk_secimler = st.session_state.get("sec_kalorifer_akiskan_v1", ["80/60"])
+      _ilk_rejim = next((x for x in _ilk_secimler if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]), "80/60")
+      st.session_state["isitma_rejim_v1"] = _ilk_rejim
+      st.session_state["_isitma_bolum4_esitlendi_v1"] = True
+
+    def _bolum4_kalorifer_degisti():
+      """Bölüm 4 kalorifer rejimini Isıtma sekmesine aktar."""
+      _secimler = st.session_state.get("sec_kalorifer_akiskan_v1", [])
+      _rejim = next((x for x in _secimler if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]), None)
+      if _rejim:
+        st.session_state["isitma_rejim_v1"] = _rejim
+
     if bolum_4_aktif:
       # --- 4. SEKME / BÖLÜM: TESİSTE KULLANILACAK ISI İLETİM AKIŞKANLARI ---
       st.markdown('<div id="bolum_4"></div>', unsafe_allow_html=True)
@@ -2626,8 +2641,9 @@ with _t_genel:
         sec_kalorifer = st.multiselect(
             "Kalorifer Rejimi / Isı İletim Akışkanı:",
             sicaklik_secenekleri + ["Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"],
-            default=["80/60", "Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"],
+            default=[st.session_state.get("isitma_rejim_v1", "80/60"), "Klima Gazı (R134A ve/veya R410A ve/veya R52)", "Elektrik"],
             key="sec_kalorifer_akiskan_v1",
+            on_change=_bolum4_kalorifer_degisti,
         )
         rej_kalorifer = next((x for x in sec_kalorifer if x in sicaklik_secenekleri), "80/60")
         st.session_state["akiskan_kalorifer_klima_gazi"] = "Klima Gazı (R134A ve/veya R410A ve/veya R52)" in sec_kalorifer
