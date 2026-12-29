@@ -8,56 +8,48 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     # Bölüm 4'te seçilen rejimleri varsayılan olarak getir; kullanıcı bu alanda değiştirebilir.
     _kalorifer_secimleri = st.session_state.get("sec_kalorifer_akiskan_v1", ["80/60"])
     _kalorifer_rejim = next((x for x in _kalorifer_secimleri if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]), "80/60")
+    # 4. bölüm ana kaynak: 8. bölüm her açılışta güncel 4. bölüm değerini alır.
+    # 8. bölümden yapılan kullanıcı değişikliği callback ile önce 4. bölüme yazıldığı
+    # için bu işlem iki yönlü senkronizasyonu bozmaz.
+    st.session_state["isitma_rejim_v1"] = _kalorifer_rejim
     _gunes_rejim = st.session_state.get("rej_gunes_ist_v68", "60/40")
     if _gunes_rejim not in ["80/60", "70/50", "60/40", "50/30", "50/40"]:
         _gunes_rejim = "60/40"
 
-    # İlk açılışta 4. bölümde kayıtlı rejim esas alınır.
-    if st.session_state.get("_isitma_rejim_son_kaynak_v1") != "bolum8":
-        st.session_state["isitma_rejim_v1"] = _kalorifer_rejim
+    # 8. bölümden 4. bölüme geri aktarım. Streamlit callback'leri
+    # rerun başlamadan çalıştığı için diğer bölümün widget anahtarları güvenle güncellenir.
+    def _8den_4e_rejim_aktar():
+        _rejim = st.session_state.get("isitma_rejim_v1", "80/60")
+        _secimler = list(st.session_state.get("sec_kalorifer_akiskan_v1", []))
+        _secimler = [x for x in _secimler if x not in ["80/60", "70/50", "60/40", "50/30", "50/40"]]
+        _secimler.insert(0, _rejim)
+        st.session_state["sec_kalorifer_akiskan_v1"] = _secimler
 
-    def _8den_bolum4e_kalorifer_rejimi_aktar():
-        _mevcut = list(st.session_state.get("sec_kalorifer_akiskan_v1", []))
-        _sicakliklar = ["80/60", "70/50", "60/40", "50/30", "50/40"]
-        _mevcut = [x for x in _mevcut if x not in _sicakliklar]
-        _mevcut.insert(0, st.session_state.get("isitma_rejim_v1", "80/60"))
-        st.session_state["sec_kalorifer_akiskan_v1"] = _mevcut
-        st.session_state["_isitma_rejim_son_kaynak_v1"] = "bolum8"
+    def _8den_4e_eleman_aktar():
+        _secimler = set(st.session_state.get("isitma_isitici_elemanlar_v1", []))
+        for _anahtar, _eleman in [
+            ("chk_kalorifer", "PKKP panel radyatör"),
+            ("chk_fco_ist", "Fan-coil"),
+            ("chk_doseme", "Döşemeden ısıtma tesisatı"),
+            ("chk_ks_ist", "Klima santrali"),
+        ]:
+            st.session_state[_anahtar] = _eleman in _secimler
 
-    def _8den_bolum4e_isitici_secimlerini_aktar():
-        _secimler = st.session_state.get("isitma_isitici_elemanlar_v1", [])
-        for _key, _eleman in [("chk_kalorifer", "PKKP panel radyatör"),
-                              ("chk_fco_ist", "Fan-coil"),
-                              ("chk_doseme", "Döşemeden ısıtma tesisatı"),
-                              ("chk_ks_ist", "Klima santrali")]:
-            st.session_state[_key] = _eleman in _secimler
-        st.session_state["_isitma_eleman_son_kaynak_v1"] = "bolum8"
-
+    # Varsayılan ısıtıcı listesi, kullanılmadan önce hazırlanır.
     _isitici_varsayilan = []
-    if st.session_state.get("chk_kalorifer", True): _isitici_varsayilan.append("PKKP panel radyatör")
-    if st.session_state.get("chk_fco_ist", False): _isitici_varsayilan.append("Fan-coil")
-    if st.session_state.get("chk_doseme", False): _isitici_varsayilan.append("Döşemeden ısıtma tesisatı")
-    if st.session_state.get("chk_ks_ist", False): _isitici_varsayilan.append("Klima santrali")
-    if not _isitici_varsayilan: _isitici_varsayilan = ["PKKP panel radyatör"]
-
-    # İlk açılışta ve 4. bölümden değişiklik geldiğinde, ilgili dört eleman
-    # 4. bölümdeki seçimlerle eşitlenir; diğer elle eklenmiş elemanlar korunur.
-    if st.session_state.get("_isitma_eleman_son_kaynak_v1") != "bolum8":
-        _mevcut_elemanlar = list(st.session_state.get("isitma_isitici_elemanlar_v1", _isitici_varsayilan))
-        for _key, _eleman in [("chk_kalorifer", "PKKP panel radyatör"),
-                              ("chk_fco_ist", "Fan-coil"),
-                              ("chk_doseme", "Döşemeden ısıtma tesisatı"),
-                              ("chk_ks_ist", "Klima santrali")]:
-            if st.session_state.get(_key, False) and _eleman not in _mevcut_elemanlar:
-                _mevcut_elemanlar.append(_eleman)
-            elif not st.session_state.get(_key, False) and _eleman in _mevcut_elemanlar:
-                _mevcut_elemanlar.remove(_eleman)
-        st.session_state["isitma_isitici_elemanlar_v1"] = _mevcut_elemanlar
+    if st.session_state.get("chk_kalorifer", True):
+        _isitici_varsayilan.append("PKKP panel radyatör")
+    if st.session_state.get("chk_fco_ist", False):
+        _isitici_varsayilan.append("Fan-coil")
+    if st.session_state.get("chk_doseme", False):
+        _isitici_varsayilan.append("Döşemeden ısıtma tesisatı")
+    if st.session_state.get("chk_ks_ist", False):
+        _isitici_varsayilan.append("Klima santrali")
 
     st.markdown("**Isıtma ve güneş enerjisi rejimleri**")
     _r1, _r2 = st.columns(2)
     with _r1:
-        st.selectbox("Isıtma sistemi sıcaklık rejimi (°C)", ["80/60", "70/50", "60/40", "50/30", "50/40"], index=["80/60", "70/50", "60/40", "50/30", "50/40"].index(st.session_state.get("isitma_rejim_v1", _kalorifer_rejim)) if st.session_state.get("isitma_rejim_v1", _kalorifer_rejim) in ["80/60", "70/50", "60/40", "50/30", "50/40"] else 0, key="isitma_rejim_v1", on_change=_8den_bolum4e_kalorifer_rejimi_aktar)
+        st.selectbox("Isıtma sistemi sıcaklık rejimi (°C)", ["80/60", "70/50", "60/40", "50/30", "50/40"], index=["80/60", "70/50", "60/40", "50/30", "50/40"].index(st.session_state.get("isitma_rejim_v1", _kalorifer_rejim)) if st.session_state.get("isitma_rejim_v1", _kalorifer_rejim) in ["80/60", "70/50", "60/40", "50/30", "50/40"] else 0, key="isitma_rejim_v1", on_change=_8den_4e_rejim_aktar)
     with _r2:
         st.selectbox("Güneş enerjisi sıcaklık rejimi (°C)", ["60/50", "60/40", "50/40", "80/60"], index=["60/50", "60/40", "50/40", "80/60"].index(st.session_state.get("isitma_gunes_rejim_v1", "60/50")), key="isitma_gunes_rejim_v1")
 
@@ -77,7 +69,22 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         key="isitma_kazan_kollektor_ekipmanlari_v2",
         help="Plakalı eşanjör ve denge tankını ayrı ayrı veya birlikte seçebilirsiniz.",
     )
-    st.multiselect("Isıtıcı elemanlar", ["PKKP panel radyatör", "Döküm radyatör", "Elektrikli panel radyatör", "Döşemeden ısıtma tesisatı", "Sıcak hava apareyi", "Fan-coil", "VRF klima tesisatı", "Klima santrali", "Split klima"], default=st.session_state.get("isitma_isitici_elemanlar_v1", _isitici_varsayilan), key="isitma_isitici_elemanlar_v1", on_change=_8den_bolum4e_isitici_secimlerini_aktar)
+    # 4. bölümdeki dört ana ısıtma seçimi, 8. bölümdeki ısıtıcı listesine
+    # her çalıştırmada yansıtılır. 8. bölümde ayrıca seçilmiş diğer elemanlar korunur.
+    _yonetilen_elemanlar = {
+        "PKKP panel radyatör", "Fan-coil",
+        "Döşemeden ısıtma tesisatı", "Klima santrali",
+    }
+    _kayitli_elemanlar = list(
+        st.session_state.get("isitma_isitici_elemanlar_v1", [])
+    )
+    _korunacak_elemanlar = [
+        x for x in _kayitli_elemanlar if x not in _yonetilen_elemanlar
+    ]
+    st.session_state["isitma_isitici_elemanlar_v1"] = (
+        _korunacak_elemanlar + _isitici_varsayilan
+    )
+    st.multiselect("Isıtıcı elemanlar", ["PKKP panel radyatör", "Döküm radyatör", "Elektrikli panel radyatör", "Döşemeden ısıtma tesisatı", "Sıcak hava apareyi", "Fan-coil", "VRF klima tesisatı", "Klima santrali", "Split klima"], default=st.session_state.get("isitma_isitici_elemanlar_v1", _isitici_varsayilan), key="isitma_isitici_elemanlar_v1", on_change=_8den_4e_eleman_aktar)
     st.multiselect(
         "Zonlar",
         [
