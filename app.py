@@ -451,6 +451,14 @@ def _proje_widget_anahtari_mi(anahtar):
         or anahtar.startswith("mahal_excel_kaldir_v")
         or anahtar.startswith("isi_kazanci_excel_yukle_widget_v")
         or anahtar.startswith("k_degeri_excel_yukle_widget_v")
+        # Excel yükleme/kaldırma widget anahtarları proje verisi değildir.
+        # Eski kayıtlarda alt çizgili prefix ile saklanmış olabilirler.
+        or anahtar.startswith("_mahal_excel_yukle_widget_v")
+        or anahtar.startswith("_mahal_excel_kaldir_v")
+        or anahtar.startswith("_isi_kazanci_excel_yukle_widget_v")
+        or anahtar.startswith("_isi_kazanci_excel_kaldir_v")
+        or anahtar.startswith("_k_degeri_excel_yukle_widget_v")
+        or anahtar.startswith("_k_degeri_excel_kaldir_v")
     ):
         return True
     if "_btn_" in anahtar or anahtar.endswith("_btn"):
