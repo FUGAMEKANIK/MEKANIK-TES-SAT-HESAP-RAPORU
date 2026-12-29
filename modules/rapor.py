@@ -4455,6 +4455,107 @@ if _rapor_olustur_sidebar:
               if (_ii < len(_ivals) and bool(_ivals[_ii])) or (_ii == len(_imaddeler) - 1 and _ii >= len(_ivals)):
                   doc.add_paragraph(_imadde, style="List Bullet")
 
+          # K değeri tablosu: Genel Bina Bilgileri bölümünden yüklenen Excel'den
+          # okunur ve 8.1 genel notlarının hemen altına eklenir.
+          _k_excel_bytes = st.session_state.get("_k_degeri_excel_bytes_v1")
+          if _k_excel_bytes:
+              try:
+                  _k_dosya_adi = str(st.session_state.get("_k_degeri_excel_adi_v1", "")).lower()
+                  _k_engine = (
+                      "xlrd"
+                      if _k_dosya_adi.endswith(".xls") and not _k_dosya_adi.endswith(".xlsx")
+                      else "openpyxl"
+                  )
+                  _k_df = pd.read_excel(
+                      io.BytesIO(bytes(_k_excel_bytes)),
+                      header=None,
+                      dtype=object,
+                      engine=_k_engine,
+                  )
+
+                  def _k_norm(_value):
+                      if _value is None:
+                          return ""
+                      try:
+                          if pd.isna(_value):
+                              return ""
+                      except Exception:
+                          pass
+                      _value = str(_value).strip().lower()
+                      _tr_map = str.maketrans({"ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "²": "2"})
+                      return _value.replace("i̇", "i").translate(_tr_map)
+
+                  _k_header_idx = None
+                  _k_cols = None
+                  for _k_ri in range(len(_k_df)):
+                      _k_row = [_k_norm(v) for v in _k_df.iloc[_k_ri].tolist()]
+                      _k_symbol_col = next((j for j, v in enumerate(_k_row) if "isareti" in v), None)
+                      _k_desc_col = next((j for j, v in enumerate(_k_row) if "aciklama" in v), None)
+                      _k_w_col = next((j for j, v in enumerate(_k_row) if "w/m2" in v or "w/m²" in v), None)
+                      _k_kcal_col = next((j for j, v in enumerate(_k_row) if "kcal" in v), None)
+                      if None not in (_k_symbol_col, _k_desc_col, _k_w_col, _k_kcal_col):
+                          _k_header_idx = _k_ri
+                          _k_cols = (_k_symbol_col, _k_desc_col, _k_w_col, _k_kcal_col)
+                          break
+
+                  _k_records = []
+                  if _k_header_idx is not None:
+                      for _k_ri in range(_k_header_idx + 1, len(_k_df)):
+                          _k_row = _k_df.iloc[_k_ri]
+                          _k_vals = [_k_row.iloc[_k_ci] if _k_ci < len(_k_row) else None for _k_ci in _k_cols]
+                          _k_symbol, _k_desc, _k_w, _k_kcal = _k_vals
+                          try:
+                              _k_symbol_empty = _k_symbol is None or bool(pd.isna(_k_symbol)) or str(_k_symbol).strip() == ""
+                          except Exception:
+                              _k_symbol_empty = _k_symbol is None or str(_k_symbol).strip() == ""
+                          if _k_symbol_empty:
+                              continue
+                          try:
+                              _k_w_num = float(str(_k_w).replace(",", ".")) if _k_w is not None and not pd.isna(_k_w) else None
+                              _k_kcal_num = float(str(_k_kcal).replace(",", ".")) if _k_kcal is not None and not pd.isna(_k_kcal) else None
+                          except (TypeError, ValueError):
+                              continue
+                          _k_records.append((
+                              str(_k_symbol).strip(),
+                              "" if _k_desc is None or pd.isna(_k_desc) else str(_k_desc).strip(),
+                              _k_w_num,
+                              _k_kcal_num,
+                          ))
+
+                  if _k_records:
+                      _k_intro = doc.add_paragraph(
+                          "Bina ısı kaybı ve kazancı hesaplarında kullanılan K değeri tablosu aşağıdaki gibidir. "
+                          "Detaylı inceleme için ısı yalıtım raporuna bakınız."
+                      )
+                      _k_intro.paragraph_format.space_before = Pt(4)
+                      _k_table = doc.add_table(rows=1, cols=4)
+                      _k_table.style = "Table Grid"
+                      _k_table.autofit = True
+                      _k_headers = ["İşareti", "Açıklaması", "K (W/m²K)", "K (Kcal/hm²°C)"]
+                      for _k_ci, _k_text in enumerate(_k_headers):
+                          _k_cell = _k_table.rows[0].cells[_k_ci]
+                          _k_cell.text = _k_text
+                          for _k_run in _k_cell.paragraphs[0].runs:
+                              _k_run.bold = True
+                      for _k_record in _k_records:
+                          _k_cells = _k_table.add_row().cells
+                          _k_cells[0].text = _k_record[0]
+                          _k_cells[1].text = _k_record[1]
+                          _k_cells[2].text = "" if _k_record[2] is None else f"{_k_record[2]:.2f}"
+                          _k_cells[3].text = "" if _k_record[3] is None else f"{_k_record[3]:.2f}"
+                          for _k_cell in _k_cells:
+                              for _k_p in _k_cell.paragraphs:
+                                  _k_p.paragraph_format.space_after = Pt(0)
+                                  for _k_run in _k_p.runs:
+                                      _k_run.font.name = "Arial"
+                                      _k_run.font.size = Pt(9)
+                      for _k_cell in _k_table.rows[0].cells:
+                          for _k_run in _k_cell.paragraphs[0].runs:
+                              _k_run.font.name = "Arial"
+                              _k_run.font.size = Pt(9)
+              except Exception as _k_err:
+                  print(f"K değeri tablosu rapora eklenemedi: {_k_err}")
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
