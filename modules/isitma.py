@@ -37,6 +37,7 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         "Kat istasyonu kapasiteleri daire banyo sayıları ve ısıtma sıcak suyu rejimine göre belirlenecektir.",
         "Kazan dairesinde kullanılan tüm cihaz ve ekipmanlar için maksimum %10 emniyet uygulanacaktır.",
         "Tüm ısıtma tesisatı imalatı bittikten sonra flushing (boru içi partikül temizleme işlemi) yapılacaktır.",
+        "Bina tüm yönlerde açık ve serbest kabul edilmiştir.",
     ]
     _varsayilan = list(st.session_state.get("isitma_genel_notlar_v1", [True] * len(_maddeler)))
     if len(_varsayilan) != len(_maddeler):
