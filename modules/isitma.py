@@ -5,13 +5,16 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     st.subheader("8.1 GENEL BİLGİLER")
     st.caption("Isıtma tesisatı genel esasları. Seçimler rapora otomatik aktarılır; otomatik gelen değerler değiştirilebilir.")
 
-    # Bölüm 4'te seçilen rejimleri varsayılan olarak getir; kullanıcı bu alanda değiştirebilir.
+    # İlk eşleştirmede 4. bölümdeki seçim 8. bölüme aktarılır.
+    # Sonraki çalıştırmalarda 8. bölümde kullanıcının yaptığı değişiklik korunur;
+    # 8. bölüm callback'i aynı anda 4. bölüm anahtarını da günceller.
     _kalorifer_secimleri = st.session_state.get("sec_kalorifer_akiskan_v1", ["80/60"])
-    _kalorifer_rejim = next((x for x in _kalorifer_secimleri if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]), "80/60")
-    # 4. bölüm ana kaynak: 8. bölüm her açılışta güncel 4. bölüm değerini alır.
-    # 8. bölümden yapılan kullanıcı değişikliği callback ile önce 4. bölüme yazıldığı
-    # için bu işlem iki yönlü senkronizasyonu bozmaz.
-    st.session_state["isitma_rejim_v1"] = _kalorifer_rejim
+    _kalorifer_rejim = next(
+        (x for x in _kalorifer_secimleri if x in ["80/60", "70/50", "60/40", "50/30", "50/40"]),
+        "80/60",
+    )
+    if "isitma_4_8_eslesme_v1" not in st.session_state:
+        st.session_state["isitma_rejim_v1"] = _kalorifer_rejim
     _gunes_rejim = st.session_state.get("rej_gunes_ist_v68", "60/40")
     if _gunes_rejim not in ["80/60", "70/50", "60/40", "50/30", "50/40"]:
         _gunes_rejim = "60/40"
@@ -69,21 +72,23 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         key="isitma_kazan_kollektor_ekipmanlari_v2",
         help="Plakalı eşanjör ve denge tankını ayrı ayrı veya birlikte seçebilirsiniz.",
     )
-    # 4. bölümdeki dört ana ısıtma seçimi, 8. bölümdeki ısıtıcı listesine
-    # her çalıştırmada yansıtılır. 8. bölümde ayrıca seçilmiş diğer elemanlar korunur.
-    _yonetilen_elemanlar = {
-        "PKKP panel radyatör", "Fan-coil",
-        "Döşemeden ısıtma tesisatı", "Klima santrali",
-    }
-    _kayitli_elemanlar = list(
-        st.session_state.get("isitma_isitici_elemanlar_v1", [])
-    )
-    _korunacak_elemanlar = [
-        x for x in _kayitli_elemanlar if x not in _yonetilen_elemanlar
-    ]
-    st.session_state["isitma_isitici_elemanlar_v1"] = (
-        _korunacak_elemanlar + _isitici_varsayilan
-    )
+    # İlk eşleştirmede 4. bölüm seçimleri 8. bölüme başlangıç değeri olur.
+    # Sonraki rerun'larda 8. bölümde elle yapılan seçimler ezilmez.
+    if "isitma_4_8_eslesme_v1" not in st.session_state:
+        _yonetilen_elemanlar = {
+            "PKKP panel radyatör", "Fan-coil",
+            "Döşemeden ısıtma tesisatı", "Klima santrali",
+        }
+        _kayitli_elemanlar = list(
+            st.session_state.get("isitma_isitici_elemanlar_v1", [])
+        )
+        _korunacak_elemanlar = [
+            x for x in _kayitli_elemanlar if x not in _yonetilen_elemanlar
+        ]
+        st.session_state["isitma_isitici_elemanlar_v1"] = (
+            _korunacak_elemanlar + _isitici_varsayilan
+        )
+        st.session_state["isitma_4_8_eslesme_v1"] = True
     st.multiselect("Isıtıcı elemanlar", ["PKKP panel radyatör", "Döküm radyatör", "Elektrikli panel radyatör", "Döşemeden ısıtma tesisatı", "Sıcak hava apareyi", "Fan-coil", "VRF klima tesisatı", "Klima santrali", "Split klima"], default=st.session_state.get("isitma_isitici_elemanlar_v1", _isitici_varsayilan), key="isitma_isitici_elemanlar_v1", on_change=_8den_4e_eleman_aktar)
     st.multiselect(
         "Zonlar",
