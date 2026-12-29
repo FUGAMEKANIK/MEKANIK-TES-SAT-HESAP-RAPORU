@@ -38,20 +38,22 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         "Kazan dairesinde kullanılan tüm cihaz ve ekipmanlar için maksimum %10 emniyet uygulanacaktır.",
         "Tüm ısıtma tesisatı imalatı bittikten sonra flushing (boru içi partikül temizleme işlemi) yapılacaktır.",
     ]
-    _varsayilan = st.session_state.get("isitma_genel_notlar_v1", [True] * len(_maddeler))
+    _varsayilan = list(st.session_state.get("isitma_genel_notlar_v1", [True] * len(_maddeler)))
     if len(_varsayilan) != len(_maddeler):
         _varsayilan = [True] * len(_maddeler)
+
+    # Ultrasonik kalorimetre maddesi (indeks 11) ilk açılışta seçili gelmesin.
+    # Eski sürümden kalan widget durumunu da bir defaya mahsus sıfırla.
+    if not st.session_state.get("isitma_ultrasonik_varsayilan_guncellendi_v1", False):
+        _varsayilan[11] = False
+        st.session_state["isitma_genel_madde_11_v1"] = False
+        st.session_state["isitma_ultrasonik_varsayilan_guncellendi_v1"] = True
     _secimler = []
     with st.expander("Rapor maddelerini seç", expanded=False):
-        # Maddeler sıhhi tesisat bölümündeki gibi tek sütunda, alt alta gösterilir.
+        _c1, _c2 = st.columns(2)
         for _i, _madde in enumerate(_maddeler):
-            _secimler.append(
-                st.checkbox(
-                    _madde,
-                    value=bool(_varsayilan[_i]),
-                    key=f"isitma_genel_madde_{_i}_v1",
-                )
-            )
+            with (_c1 if _i % 2 == 0 else _c2):
+                _secimler.append(st.checkbox(_madde, value=bool(_varsayilan[_i]), key=f"isitma_genel_madde_{_i}_v1"))
     st.session_state["isitma_genel_notlar_v1"] = _secimler
 
     st.markdown("**Isıtma ve güneş enerjisi rejimleri**")
