@@ -48,8 +48,10 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     if not st.session_state.get("isitma_secim_varsayilanlari_guncellendi_v2", False):
         _varsayilan[3] = False
         _varsayilan[11] = False
+        _varsayilan[20] = False
         st.session_state["isitma_genel_madde_3_v1"] = False
         st.session_state["isitma_genel_madde_11_v1"] = False
+        st.session_state["isitma_genel_madde_20_v1"] = False
         st.session_state["isitma_secim_varsayilanlari_guncellendi_v2"] = True
     _secimler = []
     with st.expander("Rapor maddelerini seç", expanded=False):
