@@ -4438,7 +4438,7 @@ if _rapor_olustur_sidebar:
               "Fan-coil ve klima santrali ısıtma dönüş hatlarında kombine diyaframlı denge vanaları kullanılacaktır.",
               "Kazan dairesindeki sirkülasyon pompalarının girişlerinde üç yollu motorlu vanalar kullanılacak; otomatik kontrol ekipmanları ve dış / iç hava kompanzasyonu ile enerji ekonomisi sağlayacak şekilde düzenlenecektir.",
               "Kolon uç noktalarına hava tüpleri konularak otomatik hava atma cihazları ile sistemin havası alınacaktır.",
-              "Isıtma vanaları üzerinde izolasyon ceketleri oluşturulacaktır.",
+              "Isıtma-soğutma vanaları üzerinde izolasyon ceketleri oluşturulacaktır.",
               "Tüm sirkülasyon pompaları frekans kontrollü seçilecektir.",
               (", ".join(_igenlesme) if _igenlesme else "Genleşme sistemi proje şartlarına uygun seçilecektir.") + " uygulanacaktır.",
               "Yakıt olarak " + (", ".join(_iyakit) if _iyakit else "proje kapsamında belirlenecek yakıt") + " kullanılacaktır.",
