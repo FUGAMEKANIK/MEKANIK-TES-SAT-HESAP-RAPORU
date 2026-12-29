@@ -40,8 +40,11 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
         "Bina tüm yönlerde açık ve serbest kabul edilmiştir.",
     ]
     _varsayilan = list(st.session_state.get("isitma_genel_notlar_v1", [True] * len(_maddeler)))
-    if len(_varsayilan) != len(_maddeler):
-        _varsayilan = [True] * len(_maddeler)
+    if len(_varsayilan) < len(_maddeler):
+        # Yeni maddeleri varsayılan seçili ekle; mevcut kullanıcı seçimlerini koru.
+        _varsayilan.extend([True] * (len(_maddeler) - len(_varsayilan)))
+    elif len(_varsayilan) > len(_maddeler):
+        _varsayilan = _varsayilan[:len(_maddeler)]
 
     # Güneş enerjisi (indeks 3) ve ultrasonik kalorimetre (indeks 11)
     # maddeleri ilk açılışta seçili gelmesin. Eski widget durumlarını
