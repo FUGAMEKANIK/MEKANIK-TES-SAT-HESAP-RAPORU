@@ -4464,12 +4464,17 @@ if _rapor_olustur_sidebar:
           if _k_excel_bytes:
               try:
                   _k_raw = bytes(_k_excel_bytes)
-                  _k_engine = (
-                      "xlrd"
-                      if _k_dosya_adi.lower().endswith(".xls")
-                      and not _k_dosya_adi.lower().endswith(".xlsx")
-                      else "openpyxl"
-                  )
+                  # Dosya uzantısına güvenmek yerine gerçek Excel dosya imzasını
+                  # kullan. .xls = OLE Compound File, .xlsx = ZIP/PK.
+                  if _k_raw.startswith(bytes.fromhex("D0CF11E0")):
+                      _k_engine = "xlrd"
+                  elif _k_raw.startswith(b"PK\x03\x04"):
+                      _k_engine = "openpyxl"
+                  else:
+                      _k_engine = (
+                          "xlrd" if _k_dosya_adi.lower().endswith(".xls")
+                          and not _k_dosya_adi.lower().endswith(".xlsx") else "openpyxl"
+                      )
                   try:
                       _k_df = pd.read_excel(
                           io.BytesIO(_k_raw), header=None, dtype=object, engine=_k_engine
@@ -4609,14 +4614,28 @@ if _rapor_olustur_sidebar:
                                   _k_run.font.name = "Arial"
                                   _k_run.font.size = Pt(9)
                   else:
+                      _k_uyari = doc.add_paragraph(
+                          f"K değeri tablosu eklenemedi: '{_k_dosya_adi}' dosyasında beklenen başlıklar veya sayısal K değerleri bulunamadı."
+                      )
+                      _k_uyari.paragraph_format.space_before = Pt(4)
+                      for _r in _k_uyari.runs:
+                          _r.bold = True
                       st.warning(
                           f"K değeri Excel dosyasında beklenen sütun başlıkları veya veri satırları bulunamadı: {_k_dosya_adi}"
                       )
               except Exception as _k_err:
+                  _k_uyari = doc.add_paragraph(
+                      f"K değeri tablosu eklenemedi ({_k_dosya_adi}): {_k_err}"
+                  )
+                  _k_uyari.paragraph_format.space_before = Pt(4)
+                  for _r in _k_uyari.runs:
+                      _r.bold = True
                   st.error(
                       f"K değeri tablosu rapora eklenemedi ({_k_dosya_adi}): {_k_err}. "
-                      "Excel .xls biçimindeyse requirements.txt içinde xlrd>=2.0.1 kurulu olmalıdır."
+                      "Gerçek .xls dosyaları için xlrd>=2.0.1 kurulu olmalıdır."
                   )
+          else:
+              st.info("K değeri Excel dosyası yüklenmediği için rapora K değeri tablosu eklenmedi.")
 
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
