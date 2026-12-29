@@ -4424,7 +4424,13 @@ if _rapor_olustur_sidebar:
               "Yapının ihtiyacı olan " + f"{_ir} °C ısıtma sıcak suyu" + (f", {_iyer} mahallinde" if _iyer else "") + (f", {', '.join(_ihacim)} içerisinde" if _ihacim else "") + (f", {', '.join(_ikazan)} kazanlar vasıtasıyla hazırlanacaktır." if _ikazan else " hazırlanacaktır."),
               "Isıtma sistemi kazanları ile genel basma kollektörü arasına, mekanik tesisatı korumak ve yüksek basınca karşı önlem almak amacıyla plakalı eşanjör planlanacaktır.",
               "Isıtıcı eleman olarak " + (", ".join(_iisitici) if _iisitici else "proje kapsamında seçilecek ısıtıcı elemanlar") + " kullanılacaktır.",
-              "Tesisat dağılım ve toplamaları ısı santralinden başlayarak mekanik odalara ulaştırılacak; ilgili ısıtıcı zonlarına pompa ile sirkülasyon sağlanacaktır.",
+              "Tesisat dağılım ve toplamaları ısı santralinden başlayarak mekanik odalara ulaştırılacak; "
+              + (
+                  "seçilen " + ", ".join(st.session_state.get("isitma_zonlari_v1", []))
+                  + " zonlarına pompa ile sirkülasyon sağlanacaktır."
+                  if st.session_state.get("isitma_zonlari_v1", [])
+                  else "ilgili ısıtıcı zonlarına pompa ile sirkülasyon sağlanacaktır."
+              ),
               "Radyatör sistemi döşemeden kılıflı boru ve kat kollektörleriyle dağıtılacaktır.",
               "Radyatör kılıflı boru kollektörleri girişinde debi, sıcaklık ve basıncı dengelemek için akış limitlemeli fark basınç kontrol vanası kullanılacaktır.",
               "Her daire girişinde ultrasonik kalorimetre planlanacaktır.",
