@@ -4750,6 +4750,34 @@ if _rapor_olustur_sidebar:
                   else:
                       raise ValueError("Isı kaybı Excel'inde kış mahal sıcaklığı sütunu bulunamadı. Mahal adları okunabildi ancak sıcaklık sütunu güvenle belirlenemedi.")
 
+              # Isı kazancı listesindeki mahal numaralarını çıkar. Bu dosyada her
+              # mahal numarası F sütununda, ilgili mahal adı ise devamındaki satırda
+              # A sütununda yer alır. Eşleştirmede öncelik mahal numarasıdır.
+              _sogutma_no_set = set()
+              _sogutma_ad_set = set()
+              _sogutma_bytes = st.session_state.get("_isi_kazanci_excel_bytes_v1")
+              if _sogutma_bytes:
+                  _sogutma_adi = str(st.session_state.get("_isi_kazanci_excel_adi_v1", "") or "").lower()
+                  _sogutma_engine = "xlrd" if _sogutma_adi.endswith(".xls") and not _sogutma_adi.endswith(".xlsx") else "openpyxl"
+                  _sogutma_df = pd.read_excel(io.BytesIO(bytes(_sogutma_bytes)), header=None, dtype=object, engine=_sogutma_engine)
+                  _pending_no = ""
+                  for _, _sr in _sogutma_df.iterrows():
+                      _candidate_no = _iklim_text(_sr.iloc[5]) if len(_sr) > 5 else ""
+                      _candidate_name = _iklim_text(_sr.iloc[0]) if len(_sr) > 0 else ""
+                      # Mahalin kodu, A sütunu boş olan ayrı başlık satırındadır.
+                      # A sütununda mahal adı bulunan hesap satırlarındaki TDI
+                      # değerlerini mahal numarası sanmamak için bu koşul zorunlu.
+                      if _candidate_no and not _candidate_name and (
+                          _iklim_num(_candidate_no) is not None or any(ch.isalpha() for ch in _candidate_no)
+                      ):
+                          _pending_no = _candidate_no
+                          _sogutma_no_set.add(_iklim_norm(_candidate_no))
+                      if _pending_no and _candidate_name:
+                          _candidate_norm = _iklim_norm(_candidate_name)
+                          if _candidate_norm not in {"mahaladi", "aciklama", "geneltoplam"} and not _candidate_name.upper().startswith("FUGA"):
+                              _sogutma_ad_set.add(_candidate_norm)
+                              _pending_no = ""
+
               _iklim_rows = []
               _iklim_start = (_iklim_header + 1) if _iklim_header is not None else 0
               for _, _rr in _iklim_df.iloc[_iklim_start:].iterrows():
@@ -4763,7 +4791,8 @@ if _rapor_olustur_sidebar:
                   _nn = _iklim_norm(_name_txt)
                   if _nn in {"mahaladi", "geneltoplam", "toplam"}:
                       continue
-                  _iklim_rows.append((_nn, _no_txt, _name_txt, _winter))
+                  _iklim_rows.append((_nn, _no_txt, _name_txt, _winter,
+                                      _iklim_norm(_no_txt) in _sogutma_no_set or _nn in _sogutma_ad_set))
 
               # Aynı mahal kaydı birden fazla kez bulunuyorsa numara/ad/sıcaklık
               # kombinasyonunu koru; yalnızca birebir aynı satırları ayıkla.
@@ -4773,13 +4802,14 @@ if _rapor_olustur_sidebar:
                   _ip = doc.add_paragraph("Mahal iç iklim değerleri aşağıdaki gibi kabul edilmiştir.", style="List Bullet")
                   _ip.paragraph_format.space_before = Pt(6)
                   _ip.paragraph_format.space_after = Pt(4)
-                  _it = doc.add_table(rows=2, cols=5)
+                  _it = doc.add_table(rows=2, cols=6)
                   _it.style = "Table Grid"
                   _it.alignment = WD_TABLE_ALIGNMENT.CENTER
                   _it.autofit = True
                   _it.cell(0, 0).merge(_it.cell(1, 0)).text = "MAHAL"
                   _it.cell(0, 1).merge(_it.cell(0, 2)).text = "KIŞ"
                   _it.cell(0, 3).merge(_it.cell(0, 4)).text = "YAZ"
+                  _it.cell(0, 5).merge(_it.cell(1, 5)).text = "SOĞUTMA"
                   _it.cell(1, 1).text = "KURU TERMOMETRE\nSICAKLIĞI (°C)"
                   _it.cell(1, 2).text = "BAĞIL NEM\n(%)"
                   _it.cell(1, 3).text = "KURU TERMOMETRE\nSICAKLIĞI (°C)"
@@ -4794,13 +4824,14 @@ if _rapor_olustur_sidebar:
                                   _run.font.name = "Arial"
                                   _run.font.size = Pt(8)
                                   _run.bold = True
-                  for _nn, _no_txt, _name_txt, _winter in _iklim_rows:
+                  for _nn, _no_txt, _name_txt, _winter, _has_cooling in _iklim_rows:
                       _cells = _it.add_row().cells
                       _cells[0].text = _name_txt
                       _cells[1].text = f"{_winter:g}"
                       _cells[2].text = "-"
                       _cells[3].text = "26"
                       _cells[4].text = "40-60"
+                      _cells[5].text = "VAR" if _has_cooling else "YOK"
                       for _ci, _cc in enumerate(_cells):
                           _cc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                           for _pp in _cc.paragraphs:
