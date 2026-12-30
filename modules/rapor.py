@@ -4508,16 +4508,18 @@ if _rapor_olustur_sidebar:
                       return _value.replace("i̇", "i").translate(_tr_map).replace(" ", "")
 
                   _k_header_idx = None
-                  _k_cols = None
+                  _k_cols = (0, 1, 5, 6)  # Kullanıcının tarif ettiği A, B, F, G sütunları
+
+                  # Önce başlık satırını doğrula. Başlık metni farklı biçimde
+                  # yazılmış olsa bile K değeri listesinde A/B/F/G konumları sabittir.
                   for _k_ri in range(len(_k_df)):
                       _k_row = [_k_norm(v) for v in _k_df.iloc[_k_ri].tolist()]
-                      _k_symbol_col = next((j for j, v in enumerate(_k_row) if "isareti" in v), None)
-                      _k_desc_col = next((j for j, v in enumerate(_k_row) if "aciklamasi" in v or "aciklama" in v), None)
-                      _k_w_col = next((j for j, v in enumerate(_k_row) if "w/m2" in v), None)
-                      _k_kcal_col = next((j for j, v in enumerate(_k_row) if "kcal" in v), None)
-                      if None not in (_k_symbol_col, _k_desc_col, _k_w_col, _k_kcal_col):
+                      _k_has_symbol = any("isareti" in v for v in _k_row)
+                      _k_has_desc = any("aciklama" in v for v in _k_row)
+                      _k_has_w = any("w/m2" in v or "w/m²" in v for v in _k_row)
+                      _k_has_kcal = any("kcal" in v for v in _k_row)
+                      if _k_has_symbol and _k_has_desc and _k_has_w and _k_has_kcal:
                           _k_header_idx = _k_ri
-                          _k_cols = (_k_symbol_col, _k_desc_col, _k_w_col, _k_kcal_col)
                           break
 
                   def _k_num(_value):
@@ -4530,43 +4532,48 @@ if _rapor_olustur_sidebar:
                           pass
                       if isinstance(_value, (int, float)):
                           return float(_value)
-                      _s = str(_value).strip().replace(" ", "")
-                      if not _s:
+                      _sval = str(_value).strip().replace(" ", "")
+                      if not _sval:
                           return None
-                      # Türkçe ondalık virgülü ve binlik ayırıcıyı destekle.
-                      if "," in _s and "." in _s:
-                          _s = _s.replace(".", "").replace(",", ".")
+                      if "," in _sval and "." in _sval:
+                          _sval = _sval.replace(".", "").replace(",", ".")
                       else:
-                          _s = _s.replace(",", ".")
+                          _sval = _sval.replace(",", ".")
                       try:
-                          return float(_s)
+                          return float(_sval)
                       except (TypeError, ValueError):
                           return None
 
+                  # Başlık bulunamazsa da bilinen A/B/F/G sütunlarını kullan;
+                  # ilk iki satırdaki rapor başlıklarını veri sanmamak için
+                  # yalnızca A ve F/G'si sayısal olan satırları al.
+                  _k_start_idx = (_k_header_idx + 1) if _k_header_idx is not None else 0
                   _k_records = []
-                  if _k_header_idx is not None:
-                      for _k_ri in range(_k_header_idx + 1, len(_k_df)):
-                          _k_row = _k_df.iloc[_k_ri]
-                          _k_vals = [_k_row.iloc[_k_ci] if _k_ci < len(_k_row) else None for _k_ci in _k_cols]
-                          _k_symbol, _k_desc, _k_w, _k_kcal = _k_vals
-                          try:
-                              _k_symbol_empty = _k_symbol is None or bool(pd.isna(_k_symbol)) or str(_k_symbol).strip() == ""
-                          except Exception:
-                              _k_symbol_empty = _k_symbol is None or str(_k_symbol).strip() == ""
-                          if _k_symbol_empty:
-                              continue
-                          _k_w_num = _k_num(_k_w)
-                          _k_kcal_num = _k_num(_k_kcal)
-                          # Excel altındaki firma/imza satırları da ilk sütunda
-                          # metin içerdiğinden, K sütunları boş olan satırları alma.
-                          if _k_w_num is None and _k_kcal_num is None:
-                              continue
-                          _k_records.append((
-                              str(_k_symbol).strip(),
-                              "" if _k_desc is None or pd.isna(_k_desc) else str(_k_desc).strip(),
-                              _k_w_num,
-                              _k_kcal_num,
-                          ))
+                  for _k_ri in range(_k_start_idx, len(_k_df)):
+                      _k_row = _k_df.iloc[_k_ri]
+                      _k_symbol = _k_row.iloc[0] if len(_k_row) > 0 else None
+                      _k_desc = _k_row.iloc[1] if len(_k_row) > 1 else None
+                      _k_w = _k_row.iloc[5] if len(_k_row) > 5 else None
+                      _k_kcal = _k_row.iloc[6] if len(_k_row) > 6 else None
+                      try:
+                          _k_symbol_empty = (
+                              _k_symbol is None or bool(pd.isna(_k_symbol))
+                              or str(_k_symbol).strip() == ""
+                          )
+                      except Exception:
+                          _k_symbol_empty = _k_symbol is None or str(_k_symbol).strip() == ""
+                      if _k_symbol_empty:
+                          continue
+                      _k_w_num = _k_num(_k_w)
+                      _k_kcal_num = _k_num(_k_kcal)
+                      if _k_w_num is None and _k_kcal_num is None:
+                          continue
+                      _k_records.append((
+                          str(_k_symbol).strip(),
+                          "" if _k_desc is None or pd.isna(_k_desc) else str(_k_desc).strip(),
+                          _k_w_num,
+                          _k_kcal_num,
+                      ))
 
                   if _k_records:
                       _k_intro = doc.add_paragraph(
