@@ -2824,10 +2824,13 @@ with _t_genel:
             "Kızgın Su Rejimi:", kizgin_su_secenekleri, index=0
         )
 
+    # Orta gezinme hedefi, 5. bölüm rapora dahil edilmese bile daima mevcut olsun.
+    # Bölüm 4'ün ardından yerleştirildiği için sayfanın orta kısmına götürür.
+    st.markdown('<div id="sayfa_orta"></div>', unsafe_allow_html=True)
+
     if bolum_5_aktif:
       # --- 5. BÖLÜM: İKLİM, KONFOR ŞARTLARI VE TASARIM KRİTERLERİ ---
       st.markdown('<div id="bolum_5"></div>', unsafe_allow_html=True)
-      st.markdown('<div id="sayfa_orta"></div>', unsafe_allow_html=True)
       st.header("5. İKLİM, KONFOR ŞARTLARI VE TASARIM KRİTERLERİ")
       st.caption("Rapor seçimi: " + ("Dahil" if bolum_5_aktif else "Hariç"))
       if bolum_51_aktif:
