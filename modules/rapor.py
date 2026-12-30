@@ -4791,8 +4791,8 @@ if _rapor_olustur_sidebar:
                   _nn = _iklim_norm(_name_txt)
                   if _nn in {"mahaladi", "geneltoplam", "toplam"}:
                       continue
-                  _iklim_rows.append((_nn, _no_txt, _name_txt, _winter,
-                                      _iklim_norm(_no_txt) in _sogutma_no_set or _nn in _sogutma_ad_set))
+                  _has_cooling = (_iklim_norm(_no_txt) in _sogutma_no_set or _nn in _sogutma_ad_set)
+                  _iklim_rows.append((_nn, _no_txt, _name_txt, _winter, _has_cooling))
 
               # Aynı mahal kaydı birden fazla kez bulunuyorsa numara/ad/sıcaklık
               # kombinasyonunu koru; yalnızca birebir aynı satırları ayıkla.
@@ -4802,45 +4802,64 @@ if _rapor_olustur_sidebar:
                   _ip = doc.add_paragraph("Mahal iç iklim değerleri aşağıdaki gibi kabul edilmiştir.", style="List Bullet")
                   _ip.paragraph_format.space_before = Pt(6)
                   _ip.paragraph_format.space_after = Pt(4)
-                  _it = doc.add_table(rows=2, cols=6)
+
+                  # Örnek Excel tablosunun yapısı: 5 sütun, iki seviyeli başlık.
+                  # Soğutma yapılan mahallerde yaz değerleri 26 °C / 40-60;
+                  # soğutma yapılmayan mahallerde her iki yaz değeri '-' olur.
+                  _it = doc.add_table(rows=2, cols=5)
                   _it.style = "Table Grid"
                   _it.alignment = WD_TABLE_ALIGNMENT.CENTER
-                  _it.autofit = True
+                  _it.autofit = False
                   _it.cell(0, 0).merge(_it.cell(1, 0)).text = "MAHAL"
                   _it.cell(0, 1).merge(_it.cell(0, 2)).text = "KIŞ"
                   _it.cell(0, 3).merge(_it.cell(0, 4)).text = "YAZ"
-                  _it.cell(0, 5).merge(_it.cell(1, 5)).text = "SOĞUTMA"
-                  _it.cell(1, 1).text = "KURU TERMOMETRE\nSICAKLIĞI (°C)"
-                  _it.cell(1, 2).text = "BAĞIL NEM\n(%)"
-                  _it.cell(1, 3).text = "KURU TERMOMETRE\nSICAKLIĞI (°C)"
-                  _it.cell(1, 4).text = "BAĞIL NEM\n(%)"
-                  for _rr in _it.rows:
-                      for _cc in _rr.cells:
+                  _it.cell(1, 1).text = "KURU TERMOMETRE SICAKLIĞI                     (oC)"
+                  _it.cell(1, 2).text = "BAĞIL NEM (%)"
+                  _it.cell(1, 3).text = "KURU TERMOMETRE SICAKLIĞI                     (oC)"
+                  _it.cell(1, 4).text = "BAĞIL NEM (%)"
+
+                  _iklim_widths = [Cm(5.0), Cm(3.0), Cm(2.8), Cm(3.2), Cm(2.8)]
+                  for _row in _it.rows:
+                      for _ci, _cc in enumerate(_row.cells):
+                          _cc.width = _iklim_widths[_ci]
                           _cc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                           for _pp in _cc.paragraphs:
                               _pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                              _pp.paragraph_format.space_before = Pt(0)
                               _pp.paragraph_format.space_after = Pt(0)
+                              _pp.paragraph_format.line_spacing = 1.0
                               for _run in _pp.runs:
-                                  _run.font.name = "Arial"
-                                  _run.font.size = Pt(8)
+                                  _run.font.name = "Times New Roman"
+                                  _run.font.size = Pt(12)
                                   _run.bold = True
+                          _tcPr = _cc._tc.get_or_add_tcPr()
+                          _shd = OxmlElement("w:shd")
+                          _shd.set(qn("w:fill"), "D8D8D8")
+                          _tcPr.append(_shd)
+
                   for _nn, _no_txt, _name_txt, _winter, _has_cooling in _iklim_rows:
                       _cells = _it.add_row().cells
-                      _cells[0].text = _name_txt
-                      _cells[1].text = f"{_winter:g}"
-                      _cells[2].text = "-"
-                      _cells[3].text = "26"
-                      _cells[4].text = "40-60"
-                      _cells[5].text = "VAR" if _has_cooling else "YOK"
-                      for _ci, _cc in enumerate(_cells):
+                      _values = [
+                          _name_txt,
+                          f"{_winter:g}",
+                          "-",
+                          "26" if _has_cooling else "-",
+                          "40-60" if _has_cooling else "-"
+                      ]
+                      for _ci, (_cc, _value) in enumerate(zip(_cells, _values)):
+                          _cc.text = _value
+                          _cc.width = _iklim_widths[_ci]
                           _cc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                           for _pp in _cc.paragraphs:
+                              _pp.paragraph_format.space_before = Pt(0)
                               _pp.paragraph_format.space_after = Pt(0)
-                              if _ci:
-                                  _pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                              _pp.paragraph_format.line_spacing = 1.0
+                              _pp.alignment = WD_ALIGN_PARAGRAPH.LEFT if _ci == 0 else WD_ALIGN_PARAGRAPH.CENTER
                               for _run in _pp.runs:
-                                  _run.font.name = "Arial"
-                                  _run.font.size = Pt(8)
+                                  _run.font.name = "Times New Roman"
+                                  _run.font.size = Pt(14)
+                                  _run.bold = False
+
                   _itr = _it.rows[0]._tr.get_or_add_trPr()
                   _ith = OxmlElement("w:tblHeader")
                   _ith.set(qn("w:val"), "true")
