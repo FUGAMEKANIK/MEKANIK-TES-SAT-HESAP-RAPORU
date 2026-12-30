@@ -4603,12 +4603,17 @@ if _rapor_olustur_sidebar:
                           _k_cells = _k_table.add_row().cells
                           _k_cells[0].text = _k_record[0]
                           _k_cells[1].text = _k_record[1]
-                          # Kaynaktaki hassasiyeti koru: en fazla 3 ondalık
-                          # basamak göster, gereksiz sondaki sıfırları kaldır.
+                          # Rapor tablosunda K değerleri iki ondalık basamakla
+                          # ve standart ticari yuvarlama (ROUND_HALF_UP) ile gösterilir.
+                          # Hesaplamalarda kullanılan kaynak değerler değiştirilmez.
                           def _k_fmt(_value):
                               if _value is None:
                                   return ""
-                              return f"{_value:.3f}".rstrip("0").rstrip(".").replace(".", ",")
+                              from decimal import Decimal, ROUND_HALF_UP
+                              _rounded = Decimal(str(_value)).quantize(
+                                  Decimal("0.01"), rounding=ROUND_HALF_UP
+                              )
+                              return format(_rounded, ".2f").replace(".", ",")
                           _k_cells[2].text = _k_fmt(_k_record[2])
                           _k_cells[3].text = _k_fmt(_k_record[3])
                           for _k_ci, _k_cell in enumerate(_k_cells):
