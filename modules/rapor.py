@@ -4584,17 +4584,54 @@ if _rapor_olustur_sidebar:
                       _k_intro.paragraph_format.space_before = Pt(4)
                       _k_intro.paragraph_format.space_after = Pt(4)
                       _k_table = doc.add_table(rows=1, cols=4)
-                      _k_table.style = "Table Grid"
                       _k_table.alignment = WD_TABLE_ALIGNMENT.CENTER
                       _k_table.autofit = True
                       _k_headers = ["İşareti", "Açıklaması", "K (W/m²K)", "K (Kcal/hm²°C)"]
+
+                      # K tablosu, kullanıcının onayladığı mahal tablosuyla aynı
+                      # görsel dile getirilir: Times New Roman, gri başlık,
+                      # siyah belirgin kenarlıklar ve ortalanmış hücreler.
+
+                      def _k_set_cell_shading(_cell, _fill="D8D8D8"):
+                          _tcPr = _cell._tc.get_or_add_tcPr()
+                          _shd = _tcPr.find(qn("w:shd"))
+                          if _shd is None:
+                              _shd = OxmlElement("w:shd")
+                              _tcPr.append(_shd)
+                          _shd.set(qn("w:fill"), _fill)
+                          _shd.set(qn("w:val"), "clear")
+
+                      def _k_set_cell_borders(_cell):
+                          _tcPr = _cell._tc.get_or_add_tcPr()
+                          _borders = _tcPr.first_child_found_in("w:tcBorders")
+                          if _borders is None:
+                              _borders = OxmlElement("w:tcBorders")
+                              _tcPr.append(_borders)
+                          for _edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+                              _tag = "w:" + _edge
+                              _element = _borders.find(qn(_tag))
+                              if _element is None:
+                                  _element = OxmlElement(_tag)
+                                  _borders.append(_element)
+                              _element.set(qn("w:val"), "single")
+                              _element.set(qn("w:sz"), "12")
+                              _element.set(qn("w:space"), "0")
+                              _element.set(qn("w:color"), "000000")
+
                       for _k_ci, _k_text in enumerate(_k_headers):
                           _k_cell = _k_table.rows[0].cells[_k_ci]
                           _k_cell.text = _k_text
+                          _k_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                          _k_set_cell_shading(_k_cell)
+                          _k_set_cell_borders(_k_cell)
                           for _k_p in _k_cell.paragraphs:
                               _k_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                              _k_p.paragraph_format.space_before = Pt(0)
+                              _k_p.paragraph_format.space_after = Pt(0)
                               for _k_run in _k_p.runs:
                                   _k_run.bold = True
+                                  _k_run.font.name = "Times New Roman"
+                                  _k_run.font.size = Pt(12)
                       # Başlık satırını sayfa devamında da tekrar et.
                       _k_trpr = _k_table.rows[0]._tr.get_or_add_trPr()
                       _k_repeat = OxmlElement("w:tblHeader")
@@ -4619,19 +4656,14 @@ if _rapor_olustur_sidebar:
                           _k_cells[3].text = _k_fmt(_k_record[3])
                           for _k_ci, _k_cell in enumerate(_k_cells):
                               _k_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                              _k_set_cell_borders(_k_cell)
                               for _k_p in _k_cell.paragraphs:
+                                  _k_p.paragraph_format.space_before = Pt(0)
                                   _k_p.paragraph_format.space_after = Pt(0)
-                                  if _k_ci in (0, 2, 3):
-                                      _k_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                                  _k_p.alignment = WD_ALIGN_PARAGRAPH.LEFT if _k_ci == 1 else WD_ALIGN_PARAGRAPH.CENTER
                                   for _k_run in _k_p.runs:
-                                      _k_run.font.name = "Arial"
-                                      _k_run.font.size = Pt(9)
-                      for _k_cell in _k_table.rows[0].cells:
-                          _k_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                          for _k_p in _k_cell.paragraphs:
-                              for _k_run in _k_p.runs:
-                                  _k_run.font.name = "Arial"
-                                  _k_run.font.size = Pt(9)
+                                      _k_run.font.name = "Times New Roman"
+                                      _k_run.font.size = Pt(14)
                   else:
                       _k_uyari = doc.add_paragraph(
                           f"K değeri tablosu eklenemedi: '{_k_dosya_adi}' dosyasında beklenen başlıklar veya sayısal K değerleri bulunamadı."
