@@ -593,6 +593,21 @@ def _proje_degerini_geri_yukle(deger):
     return deger
 
 
+def _eski_proje_isitma_raporu_uyumlulugu(ayarlar):
+    """Isıtma kapsamındaki eski projelerde 8. bölümün raporda görünmesini sağlar.
+
+    Eski proje kayıtlarında kapsam_isitma=True olmasına rağmen rapor_bolum_8
+    False kaydedilmiş olabiliyor. Proje yüklenirken bu çelişki giderilir;
+    hesap ve ekipman verilerine dokunulmaz. Kullanıcı yükleme sonrasında rapor
+    bölümünü arayüzden tekrar kapatabilir.
+    """
+    if not isinstance(ayarlar, dict):
+        return ayarlar
+    if ayarlar.get("kapsam_isitma") is True and ayarlar.get("rapor_bolum_8") is False:
+        ayarlar["rapor_bolum_8"] = True
+    return ayarlar
+
+
 def _proje_adi():
     """Kullanıcının proje adı alanındaki adı; boşsa kapak başlığını döndürür."""
     ad = str(st.session_state.get("proje_adi_giris", "")).strip()
@@ -803,6 +818,7 @@ def _proje_ac(proje_id):
 
         proje = _PROJE_YONETICISI.ac(proje_id)
         ayarlar = proje.genel.get("session_state", {}) if isinstance(proje.genel, dict) else {}
+        ayarlar = _eski_proje_isitma_raporu_uyumlulugu(ayarlar)
         for anahtar, deger in ayarlar.items():
             if _proje_widget_anahtari_mi(anahtar) or anahtar.startswith("proje_"):
                 continue
@@ -891,6 +907,7 @@ def _proje_dis_dosyayi_yukle_callback():
 
 _bekleyen_dis_proje = st.session_state.pop("proje_dis_dosya_yukle_bekliyor", None)
 if isinstance(_bekleyen_dis_proje, dict):
+    _bekleyen_dis_proje = _eski_proje_isitma_raporu_uyumlulugu(_bekleyen_dis_proje)
     # Harici proje açılırken önceki aktif projeden mahal Excel'i taşınmasın.
     _mahal_excel_proje_gecisini_temizle()
     for _k in list(st.session_state.keys()):
