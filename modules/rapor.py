@@ -4596,8 +4596,14 @@ if _rapor_olustur_sidebar:
                           _k_cells = _k_table.add_row().cells
                           _k_cells[0].text = _k_record[0]
                           _k_cells[1].text = _k_record[1]
-                          _k_cells[2].text = "" if _k_record[2] is None else f"{_k_record[2]:.2f}"
-                          _k_cells[3].text = "" if _k_record[3] is None else f"{_k_record[3]:.2f}"
+                          # Kaynaktaki hassasiyeti koru: en fazla 3 ondalık
+                          # basamak göster, gereksiz sondaki sıfırları kaldır.
+                          def _k_fmt(_value):
+                              if _value is None:
+                                  return ""
+                              return f"{_value:.3f}".rstrip("0").rstrip(".").replace(".", ",")
+                          _k_cells[2].text = _k_fmt(_k_record[2])
+                          _k_cells[3].text = _k_fmt(_k_record[3])
                           for _k_ci, _k_cell in enumerate(_k_cells):
                               _k_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
                               for _k_p in _k_cell.paragraphs:
