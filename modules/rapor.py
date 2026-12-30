@@ -4656,6 +4656,149 @@ if _rapor_olustur_sidebar:
           else:
               st.info("K değeri Excel dosyası yüklenmediği için rapora K değeri tablosu eklenmedi.")
 
+      # MAHAL İÇ İKLİM DEĞERLERİ — Isı kaybı Excel'inden kış sıcaklığı,
+      # yaz sıcaklığı kullanıcı kararı gereği varsayılan 26 °C alınır.
+      # Isı kazancı Excel'indeki hesap saati/değeri sıcaklık gibi yorumlanmaz.
+      _iklim_excel_bytes = st.session_state.get("_mahal_excel_bytes_v1")
+      if _iklim_excel_bytes:
+          try:
+              import unicodedata as _iklim_ud
+              _iklim_adi = str(st.session_state.get("_mahal_excel_adi_v1", "") or "").lower()
+              _iklim_engine = "xlrd" if _iklim_adi.endswith(".xls") and not _iklim_adi.endswith(".xlsx") else "openpyxl"
+              _iklim_df = pd.read_excel(io.BytesIO(bytes(_iklim_excel_bytes)), header=None, dtype=object, engine=_iklim_engine)
+
+              def _iklim_text(_v):
+                  try:
+                      if _v is None or bool(pd.isna(_v)):
+                          return ""
+                  except Exception:
+                      if _v is None:
+                          return ""
+                  _t = str(_v).strip()
+                  _fix = {"Ý":"İ", "ý":"ı", "Þ":"Ş", "þ":"ş", "Ð":"Ğ", "ð":"ğ"}
+                  for _a, _b in _fix.items():
+                      _t = _t.replace(_a, _b)
+                  return _t
+
+              def _iklim_norm(_v):
+                  _t = _iklim_text(_v).casefold()
+                  _t = "".join(_c for _c in _iklim_ud.normalize("NFKD", _t) if not _iklim_ud.combining(_c))
+                  return "".join(_t.split()).replace("°", "")
+
+              def _iklim_num(_v):
+                  if _v is None:
+                      return None
+                  try:
+                      if pd.isna(_v):
+                          return None
+                  except Exception:
+                      pass
+                  if isinstance(_v, (int, float)):
+                      return float(_v)
+                  _t = str(_v).strip().replace(" ", "")
+                  if not _t:
+                      return None
+                  if "," in _t and "." in _t:
+                      _t = _t.replace(".", "").replace(",", ".")
+                  else:
+                      _t = _t.replace(",", ".")
+                  try:
+                      return float(_t)
+                  except ValueError:
+                      return None
+
+              _iklim_header = None
+              _iklim_no_col, _iklim_name_col, _iklim_winter_col = 0, 1, None
+              for _ri, _rr in _iklim_df.iterrows():
+                  _hh = [_iklim_norm(_x) for _x in _rr.tolist()]
+                  _no = next((i for i, x in enumerate(_hh) if "mahal" in x and "no" in x), None)
+                  _name = next((i for i, x in enumerate(_hh) if "mahal" in x and ("adi" in x or "ad" in x)), None)
+                  _temp_candidates = [i for i, x in enumerate(_hh) if ("sicaklik" in x or "termometre" in x or "icortam" in x) and ("kis" in x or "mahal" in x or "oda" in x or "ic" in x)]
+                  if _no is not None and _name is not None:
+                      _iklim_header = _ri
+                      _iklim_no_col, _iklim_name_col = _no, _name
+                      if _temp_candidates:
+                          _iklim_winter_col = _temp_candidates[0]
+                      else:
+                          # Aynı başlık satırında sıcaklık ifadesi tek başına bulunuyorsa onu kullan.
+                          _iklim_winter_col = next((i for i, x in enumerate(_hh) if "sicaklik" in x or "termometre" in x), None)
+                      break
+
+              # Bazı hesap listelerinde mahal numarası/adı başlıkları birleştirilmiş
+              # veya başlık satırı farklıdır. Bu durumda A/B sütunları sabittir;
+              # sıcaklık sütunu ise başlık bulunmadan tahmin edilmez.
+              if _iklim_winter_col is None:
+                  raise ValueError("Isı kaybı Excel'inde kış mahal sıcaklığı sütununun başlığı bulunamadı.")
+
+              _iklim_rows = []
+              _iklim_start = (_iklim_header + 1) if _iklim_header is not None else 0
+              for _, _rr in _iklim_df.iloc[_iklim_start:].iterrows():
+                  if len(_rr) <= max(_iklim_no_col, _iklim_name_col, _iklim_winter_col):
+                      continue
+                  _no_txt = _iklim_text(_rr.iloc[_iklim_no_col])
+                  _name_txt = _iklim_text(_rr.iloc[_iklim_name_col])
+                  _winter = _iklim_num(_rr.iloc[_iklim_winter_col])
+                  if not _name_txt or _winter is None:
+                      continue
+                  _nn = _iklim_norm(_name_txt)
+                  if _nn in {"mahaladi", "geneltoplam", "toplam"}:
+                      continue
+                  _iklim_rows.append((_nn, _no_txt, _name_txt, _winter))
+
+              # Aynı mahal kaydı birden fazla kez bulunuyorsa numara/ad/sıcaklık
+              # kombinasyonunu koru; yalnızca birebir aynı satırları ayıkla.
+              _iklim_rows = list(dict.fromkeys(_iklim_rows))
+              _iklim_rows.sort(key=lambda x: (x[0], x[1]))
+              if _iklim_rows:
+                  _ip = doc.add_paragraph("Mahal iç iklim değerleri aşağıdaki gibi kabul edilmiştir.", style="List Bullet")
+                  _ip.paragraph_format.space_before = Pt(6)
+                  _ip.paragraph_format.space_after = Pt(4)
+                  _it = doc.add_table(rows=2, cols=5)
+                  _it.style = "Table Grid"
+                  _it.alignment = WD_TABLE_ALIGNMENT.CENTER
+                  _it.autofit = True
+                  _it.cell(0, 0).merge(_it.cell(1, 0)).text = "MAHAL"
+                  _it.cell(0, 1).merge(_it.cell(0, 2)).text = "KIŞ"
+                  _it.cell(0, 3).merge(_it.cell(0, 4)).text = "YAZ"
+                  _it.cell(1, 1).text = "KURU TERMOMETRE\nSICAKLIĞI (°C)"
+                  _it.cell(1, 2).text = "BAĞIL NEM\n(%)"
+                  _it.cell(1, 3).text = "KURU TERMOMETRE\nSICAKLIĞI (°C)"
+                  _it.cell(1, 4).text = "BAĞIL NEM\n(%)"
+                  for _rr in _it.rows:
+                      for _cc in _rr.cells:
+                          _cc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                          for _pp in _cc.paragraphs:
+                              _pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                              _pp.paragraph_format.space_after = Pt(0)
+                              for _run in _pp.runs:
+                                  _run.font.name = "Arial"
+                                  _run.font.size = Pt(8)
+                                  _run.bold = True
+                  for _nn, _no_txt, _name_txt, _winter in _iklim_rows:
+                      _cells = _it.add_row().cells
+                      _cells[0].text = _name_txt
+                      _cells[1].text = f"{_winter:g}"
+                      _cells[2].text = "-"
+                      _cells[3].text = "26"
+                      _cells[4].text = "40-60"
+                      for _ci, _cc in enumerate(_cells):
+                          _cc.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                          for _pp in _cc.paragraphs:
+                              _pp.paragraph_format.space_after = Pt(0)
+                              if _ci:
+                                  _pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                              for _run in _pp.runs:
+                                  _run.font.name = "Arial"
+                                  _run.font.size = Pt(8)
+                  _itr = _it.rows[0]._tr.get_or_add_trPr()
+                  _ith = OxmlElement("w:tblHeader")
+                  _ith.set(qn("w:val"), "true")
+                  _itr.append(_ith)
+              else:
+                  st.warning("Isı kaybı Excel'inden mahal kış sıcaklığı içeren satır bulunamadı.")
+          except Exception as _iklim_err:
+              st.warning(f"Mahal iç iklim tablosu rapora eklenemedi: {_iklim_err}")
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
