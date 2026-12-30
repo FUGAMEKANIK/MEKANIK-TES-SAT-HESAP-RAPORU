@@ -4713,22 +4713,42 @@ if _rapor_olustur_sidebar:
                   _hh = [_iklim_norm(_x) for _x in _rr.tolist()]
                   _no = next((i for i, x in enumerate(_hh) if "mahal" in x and "no" in x), None)
                   _name = next((i for i, x in enumerate(_hh) if "mahal" in x and ("adi" in x or "ad" in x)), None)
-                  _temp_candidates = [i for i, x in enumerate(_hh) if ("sicaklik" in x or "termometre" in x or "icortam" in x) and ("kis" in x or "mahal" in x or "oda" in x or "ic" in x)]
+                  # Isı kaybı listelerinde kış sıcaklığı başlığı farklı adlarla
+                  # gelebilir: Kış Sıcaklığı, Mahal Sıcaklığı, Oda Sıcaklığı,
+                  # İç Ortam Sıcaklığı, Kuru Termometre vb.
+                  _temp_candidates = [
+                      i for i, x in enumerate(_hh)
+                      if any(k in x for k in ("sicak", "termometre", "icortam", "tasarimic"))
+                  ]
                   if _no is not None and _name is not None:
                       _iklim_header = _ri
                       _iklim_no_col, _iklim_name_col = _no, _name
-                      if _temp_candidates:
-                          _iklim_winter_col = _temp_candidates[0]
-                      else:
-                          # Aynı başlık satırında sıcaklık ifadesi tek başına bulunuyorsa onu kullan.
-                          _iklim_winter_col = next((i for i, x in enumerate(_hh) if "sicaklik" in x or "termometre" in x), None)
+                      _iklim_winter_col = next(
+                          (i for i in _temp_candidates if i not in (_no, _name)), None
+                      )
                       break
 
               # Bazı hesap listelerinde mahal numarası/adı başlıkları birleştirilmiş
               # veya başlık satırı farklıdır. Bu durumda A/B sütunları sabittir;
               # sıcaklık sütunu ise başlık bulunmadan tahmin edilmez.
               if _iklim_winter_col is None:
-                  raise ValueError("Isı kaybı Excel'inde kış mahal sıcaklığı sütununun başlığı bulunamadı.")
+                  # Bazı eski keşif/ısı kaybı Excel'lerinde sıcaklık başlığı,
+                  # mahal no/adı satırından ayrı bir üst satırda bulunur.
+                  # Başlıklarda bulunamazsa yalnızca sayısal ve makul oda sıcaklığı
+                  # değerleri yoğun olan sütunları aday kabul et.
+                  _adaylar = []
+                  _veri_baslangic = (_iklim_header + 1) if _iklim_header is not None else 0
+                  for _ci in range(len(_iklim_df.columns)):
+                      if _ci in (_iklim_no_col, _iklim_name_col):
+                          continue
+                      _nums = [_iklim_num(v) for v in _iklim_df.iloc[_veri_baslangic:_veri_baslangic+80, _ci].tolist()]
+                      _valid = [v for v in _nums if v is not None and 5 <= v <= 35]
+                      if len(_valid) >= 3:
+                          _adaylar.append((len(_valid), _ci))
+                  if _adaylar:
+                      _iklim_winter_col = max(_adaylar)[1]
+                  else:
+                      raise ValueError("Isı kaybı Excel'inde kış mahal sıcaklığı sütunu bulunamadı. Mahal adları okunabildi ancak sıcaklık sütunu güvenle belirlenemedi.")
 
               _iklim_rows = []
               _iklim_start = (_iklim_header + 1) if _iklim_header is not None else 0
