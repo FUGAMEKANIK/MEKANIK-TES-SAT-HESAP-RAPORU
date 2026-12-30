@@ -2199,6 +2199,13 @@ with _t_genel:
             },
         ]
 
+        def _excel_dosyasini_kaldir(_bytes_key, _adi_key, _surum_key):
+            # Callback, yeni rerun başlamadan çalışır. Böylece uploader
+            # widget'ının anahtarı oluşturulduktan sonra değiştirilmez.
+            st.session_state.pop(_bytes_key, None)
+            st.session_state.pop(_adi_key, None)
+            st.session_state[_surum_key] = int(st.session_state.get(_surum_key, 1)) + 1
+
         for _excel_bilgi in _excel_yukleyiciler:
             _prefix = _excel_bilgi["prefix"]
             _bytes_key = f"{_prefix}_excel_bytes_v1"
@@ -2225,14 +2232,12 @@ with _t_genel:
                 )
 
             if st.session_state.get(_bytes_key):
-                if st.button(
+                st.button(
                     f"🗑️ { _excel_bilgi['baslik']} dosyasını kaldır",
                     key=f"{_prefix}_excel_kaldir_v{_surum}",
-                ):
-                    st.session_state.pop(_bytes_key, None)
-                    st.session_state.pop(_adi_key, None)
-                    st.session_state[_excel_bilgi["surum"]] = _surum + 1
-                    st.rerun()
+                    on_click=_excel_dosyasini_kaldir,
+                    args=(_bytes_key, _adi_key, _excel_bilgi["surum"]),
+                )
 
     # ------------------------------------------------------------------
     # GENEL BİNA BİLGİLERİ
