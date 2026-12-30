@@ -343,7 +343,7 @@ def mgm_81_il_yagis_tablosu():
 # ---------------------------------------------------------------------------
 # PROGRAM BASLIKLARI - RENKLI VE DUZENLI GORUNUM
 # ---------------------------------------------------------------------------
-st.markdown('<style>\n#sayfa_basi, #sayfa_sonu { scroll-margin-top: 20px; }\n.hizli-navigasyon {\n    position: fixed;\n    right: 18px;\n    top: 50%;\n    transform: translateY(-50%);\n    z-index: 999999;\n    display: flex;\n    flex-direction: column;\n    gap: 7px;\n}\n.hizli-navigasyon a {\n    display: block;\n    min-width: 108px;\n    padding: 8px 11px;\n    text-align: center;\n    text-decoration: none !important;\n    border-radius: 8px;\n    border: 1px solid #B8C7D9;\n    background: rgba(255,255,255,0.96);\n    color: #0B3D91 !important;\n    font-weight: 700;\n    font-size: 13px;\n    box-shadow: 0 2px 8px rgba(0,0,0,0.16);\n}\n.hizli-navigasyon a:hover { background: #EAF2F8; }\n@media (max-width: 700px) {\n    .hizli-navigasyon { right: 8px; top: 50%; transform: translateY(-50%); }\n    .hizli-navigasyon a { min-width: 92px; padding: 7px 8px; font-size: 12px; }\n}\n</style>', unsafe_allow_html=True)
+st.markdown('<style>\n#sayfa_basi, #sayfa_orta, #sayfa_sonu { scroll-margin-top: 20px; }\n.hizli-navigasyon {\n    position: fixed;\n    right: 18px;\n    top: 50%;\n    transform: translateY(-50%);\n    z-index: 999999;\n    display: flex;\n    flex-direction: column;\n    gap: 7px;\n}\n.hizli-navigasyon a {\n    display: block;\n    min-width: 108px;\n    padding: 8px 11px;\n    text-align: center;\n    text-decoration: none !important;\n    border-radius: 8px;\n    border: 1px solid #B8C7D9;\n    background: rgba(255,255,255,0.96);\n    color: #0B3D91 !important;\n    font-weight: 700;\n    font-size: 13px;\n    box-shadow: 0 2px 8px rgba(0,0,0,0.16);\n}\n.hizli-navigasyon a:hover { background: #EAF2F8; }\n@media (max-width: 700px) {\n    .hizli-navigasyon { right: 8px; top: 50%; transform: translateY(-50%); }\n    .hizli-navigasyon a { min-width: 92px; padding: 7px 8px; font-size: 12px; }\n}\n</style>', unsafe_allow_html=True)
 
 st.markdown("""
 <style>
@@ -1231,7 +1231,7 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
         "🆕 Yeni Proje",
         key="proje_yeni_btn_v119",
         use_container_width=True,
-        on_click=_yeni_proje_baslat,
+        on_click=_proje_yeni,
         help="Mevcut çalışmayı kapatır ve temiz bir yeni proje başlatır. Kayıtlı projeler silinmez.",
     )
 
@@ -2827,6 +2827,7 @@ with _t_genel:
     if bolum_5_aktif:
       # --- 5. BÖLÜM: İKLİM, KONFOR ŞARTLARI VE TASARIM KRİTERLERİ ---
       st.markdown('<div id="bolum_5"></div>', unsafe_allow_html=True)
+      st.markdown('<div id="sayfa_orta"></div>', unsafe_allow_html=True)
       st.header("5. İKLİM, KONFOR ŞARTLARI VE TASARIM KRİTERLERİ")
       st.caption("Rapor seçimi: " + ("Dahil" if bolum_5_aktif else "Hariç"))
       if bolum_51_aktif:
