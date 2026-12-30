@@ -4578,7 +4578,8 @@ if _rapor_olustur_sidebar:
                   if _k_records:
                       _k_intro = doc.add_paragraph(
                           "Bina ısı kaybı ve kazancı hesaplarında kullanılan K değeri tablosu aşağıdaki gibidir. "
-                          "Detaylı inceleme için ısı yalıtım raporuna bakınız."
+                          "Detaylı inceleme için ısı yalıtım raporuna bakınız.",
+                          style="List Bullet",
                       )
                       _k_intro.paragraph_format.space_before = Pt(4)
                       _k_intro.paragraph_format.space_after = Pt(4)
