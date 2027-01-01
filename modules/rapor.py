@@ -5042,6 +5042,9 @@ if _rapor_olustur_sidebar:
       _enf_run.font.name = "Times New Roman"
       _enf_run.font.size = Pt(12)
 
+      # Cm daha önce yalnızca bazı koşullu rapor bloklarında içe aktarılıyordu.
+      # Enfiltrasyon bölümü her çalıştığında tanımlı olması için burada açıkça al.
+      from docx.shared import Cm
       _enf_formula = doc.add_paragraph()
       _enf_formula.paragraph_format.left_indent = Cm(0.75)
       _enf_formula.paragraph_format.space_before = Pt(0)
