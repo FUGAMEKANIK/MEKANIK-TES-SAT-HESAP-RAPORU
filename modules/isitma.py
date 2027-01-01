@@ -299,7 +299,26 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
                 st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_plaka_otomatik_w_82:,.0f} W".replace(",", "."))
         elif _boyler_kw_82 > 0:
             st.markdown("**KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ**")
-            st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_boyler_kw_82 * 1000:,.0f} W".replace(",", "."))
+            _boyler_otomatik_w_82 = max(0.0, _boyler_kw_82 * 1000)
+            _boyler_manuel_aktif_key = "isil_yuk_boyler_manuel_aktif_v1"
+            _boyler_manuel_w_key = "isil_yuk_boyler_manuel_w_v1"
+            if _boyler_manuel_w_key not in st.session_state:
+                st.session_state[_boyler_manuel_w_key] = float(_boyler_otomatik_w_82)
+            st.checkbox(
+                "Boyler ısıl yükünü elle değiştirmek istiyorum",
+                key=_boyler_manuel_aktif_key,
+            )
+            if st.session_state.get(_boyler_manuel_aktif_key, False):
+                st.number_input(
+                    "Boyler ısıl yükü (W)",
+                    min_value=0.0,
+                    step=100.0,
+                    key=_boyler_manuel_w_key,
+                    format="%.0f",
+                )
+                st.caption(f"Otomatik hesaplanan değer: {_boyler_otomatik_w_82:,.0f} W".replace(",", "."))
+            else:
+                st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_boyler_otomatik_w_82:,.0f} W".replace(",", "."))
         _isil_yuk_zon_editor("radyator", "RADYATÖR ISITMA DEVRESİ")
         _isil_yuk_zon_editor("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ")
         _isil_yuk_zon_editor("klima_santrali", "KLİMA SANTRALİ DEVRESİ")
