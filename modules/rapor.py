@@ -4968,33 +4968,43 @@ if _rapor_olustur_sidebar:
           _mr.bold = True
           _mr.font.name = "Times New Roman"
           _mr.font.size = Pt(12)
-
           _tbl = doc.add_table(rows=1, cols=len(_basliklar))
           _tbl.style = "Table Grid"
-          _tbl.autofit = True
-          for _j, _baslik_metni in enumerate(_basliklar):
-              _tbl.rows[0].cells[_j].text = str(_baslik_metni)
-          for _satir in _satirlar:
-              _cc = _tbl.add_row().cells
-              for _j, _deger in enumerate(_satir):
-                  _cc[_j].text = str(_deger)
-          for _ri, _tr in enumerate(_tbl.rows):
-              for _cell in _tr.cells:
+          _tbl.autofit = False
+          _ncol = len(_basliklar)
+          _font_pt = 8 if _ncol >= 20 else (8.5 if _ncol >= 15 else (9 if _ncol >= 8 else 10))
+          _first_cm = 2.35 if _ncol >= 15 else 2.5
+          _rest_cm = (16.0 - _first_cm) / max(1, _ncol - 1)
+          for _j, _v in enumerate(_basliklar):
+              _tbl.rows[0].cells[_j].text = str(_v)
+          for _vals in _satirlar:
+              _cells = _tbl.add_row().cells
+              for _j, _v in enumerate(_vals):
+                  _cells[_j].text = str(_v)
+          for _ri, _row in enumerate(_tbl.rows):
+              for _ci, _cell in enumerate(_row.cells):
                   _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                  for _par in _cell.paragraphs:
-                      _par.paragraph_format.space_before = Pt(0)
-                      _par.paragraph_format.space_after = Pt(0)
-                      _par.paragraph_format.line_spacing = 1.0
-                      for _run in _par.runs:
-                          _run.font.name = "Times New Roman"
-                          _run.font.size = Pt(12)
+                  if _ncol >= 8:
+                      _cell.width = Cm(_first_cm if _ci == 0 else _rest_cm)
+                  for _p in _cell.paragraphs:
+                      _p.alignment = WD_ALIGN_PARAGRAPH.CENTER if (_ri == 0 or _ci > 0) else WD_ALIGN_PARAGRAPH.LEFT
+                      _p.paragraph_format.space_before = Pt(1)
+                      _p.paragraph_format.space_after = Pt(1)
+                      _p.paragraph_format.line_spacing = 1.0
+                      _p.paragraph_format.keep_together = True
+                      for _r in _p.runs:
+                          _r.font.name = "Times New Roman"
+                          _r.font.size = Pt(_font_pt)
                           if _ri == 0:
-                              _run.bold = True
+                              _r.bold = True
                   if _ri == 0:
                       _tcPr = _cell._tc.get_or_add_tcPr()
                       _shd = OxmlElement("w:shd")
                       _shd.set(qn("w:fill"), "D9D9D9")
                       _tcPr.append(_shd)
+                  if _ci > 0:
+                      _tcPr = _cell._tc.get_or_add_tcPr()
+                      _tcPr.append(OxmlElement("w:noWrap"))
           _bos = doc.add_paragraph()
           _bos.paragraph_format.space_after = Pt(1)
           _bos.paragraph_format.space_before = Pt(0)
@@ -5141,73 +5151,148 @@ if _rapor_olustur_sidebar:
           ["YÖN", "G", "GB", "B", "KB", "K", "KD", "D", "GD"],
           [["Zam arttırımı (%)", "-5", "-5", "0", "5", "5", "5", "0", "-5"]],
       )
-      # MMO Çizelge 3 — Word tablosu olarak oluşturulur (görsel kullanılmaz).
+      # MMO Çizelge 3 — resim yerine düzenlenebilir Word tablosu.
       _mmo_c3_baslik = doc.add_paragraph(style="List Bullet")
       _mmo_c3_baslik.paragraph_format.space_before = Pt(5)
       _mmo_c3_baslik.paragraph_format.space_after = Pt(2)
       _mmo_c3_baslik.paragraph_format.keep_with_next = True
-      _mmo_c3_run = _mmo_c3_baslik.add_run(
-          "Komşu Hacimlerle Çevrili Isıtılmayan Hacimlerin Sıcaklıkları – Çizelge 3"
-      )
+      _mmo_c3_run = _mmo_c3_baslik.add_run("Komşu Hacimlerle Çevrili Isıtılmayan Hacimlerin Sıcaklıkları – Çizelge 3")
       _mmo_c3_run.bold = True
       _mmo_c3_run.font.name = "Times New Roman"
       _mmo_c3_run.font.size = Pt(12)
-
-      _mmo_c3_dis_sic = ["+3", "0", "-3", "-5", "-9", "-10", "-12",
-                         "-15", "-18", "-20", "-21", "-24", "-25", "-27"]
-      _mmo_c3_tbl = doc.add_table(rows=0, cols=15)
+      _mmo_c3_headers = ["Dış hava sıcaklığı (°C)", "+3", "0", "-3", "-5", "-9", "-10", "-12", "-15", "-18", "-20", "-21", "-24", "-25", "-27"]
+      _mmo_c3_data = [
+          ["Çatı arası – K < 2", "+12", "+9", "+6", "+3", "0", "-1", "-3", "-6", "-9", "-10", "-12", "-12", "-14", "-15"],
+          ["Çatı arası – K = 2–5", "+9", "+6", "+3", "0", "-3", "-4", "-6", "-9", "-12", "-13", "-15", "-15", "-17", "-18"],
+          ["Çatı arası – K > 5", "+6", "+3", "0", "-3", "-6", "-7", "-9", "-12", "-15", "-16", "-18", "-18", "-20", "-22"],
+          ["Bodrum dış duvarları dahil, dış havaya sınırlı kapalı yan hacim", "+15", "+12", "+12", "+10", "+9", "+9", "+6", "+6", "+3", "+3", "+3", "0", "0", "0"],
+          ["Dış havaya sınırlı, kapılarla bağlantılı hacim (garaj, hol vb.)", "+9", "+6", "+6", "+3", "+3", "+3", "0", "0", "-3", "-3", "-3", "-6", "-6", "-6"],
+          ["Döşeme altındaki toprak", "+9", "+9", "+9", "+6", "+6", "+6", "+6", "+3", "+3", "+3", "+3", "0", "0", "0"],
+          ["2 m derinliğe kadar dış duvara bitişik toprak", "+3", "+3", "+3", "0", "0", "0", "0", "-3", "-3", "-3", "-3", "-6", "-6", "-6"],
+          ["Kaloriferle ısıtılan hacimlerle çevrili ısıtılmayan hacim", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15", "+15"],
+          ["Soba ile ısıtılan hacimlerle çevrili ısıtılmayan hacim", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10", "+10"],
+          ["Kazan dairesi", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20", "+15 ~ +20"],
+      ]
+      _mmo_c3_tbl = doc.add_table(rows=1, cols=15)
       _mmo_c3_tbl.style = "Table Grid"
-      _mmo_c3_tbl.autofit = True
-
-      def _mmo_c3_satir(_etiket, _degerler):
+      _mmo_c3_tbl.autofit = False
+      for _j, _v in enumerate(_mmo_c3_headers):
+          _mmo_c3_tbl.rows[0].cells[_j].text = _v
+      for _vals in _mmo_c3_data:
           _cells = _mmo_c3_tbl.add_row().cells
-          _cells[0].text = _etiket
-          for _i, _v in enumerate(_degerler):
-              _cells[_i + 1].text = str(_v)
-          return _cells
-
-      _mmo_c3_satir("Dış hava sıcaklığı (°C)", _mmo_c3_dis_sic)
-      _mmo_c3_satir("Çatı arası – K < 2", ["+12", "+9", "+6", "+3", "0", "-1", "-3", "-6", "-9", "-10", "-12", "-12", "-14", "-15"])
-      _mmo_c3_satir("Çatı arası – K = 2–5", ["+9", "+6", "+3", "0", "-3", "-4", "-6", "-9", "-12", "-13", "-15", "-15", "-17", "-18"])
-      _mmo_c3_satir("Çatı arası – K > 5", ["+6", "+3", "0", "-3", "-6", "-7", "-9", "-12", "-15", "-16", "-18", "-18", "-20", "-22"])
-
-      _note_cells = _mmo_c3_tbl.add_row().cells
-      _note_cells[0].merge(_note_cells[14])
-      _note_cells[0].text = "Isıtılmayan hacim, ısıtılan hacimlerle sınırlanıyor ise sıcaklığı çevre sıcaklıklarına göre saptanmalıdır."
-
-      _mmo_c3_satir("Bodrum dış duvarları da kapsayan, dış hava ile sınırlı kapalı/kapısız yan hacim", ["+15", "+12", "+12", "+10", "+9", "+9", "+6", "+6", "+3", "+3", "+3", "0", "0", "0"])
-      _mmo_c3_satir("Dış havayla sınırlı, kapılarla bağlantılı hacim (garaj, hol vb.)", ["+9", "+6", "+6", "+3", "+3", "+3", "0", "0", "-3", "-3", "-3", "-6", "-6", "-6"])
-      _mmo_c3_satir("Döşeme altındaki toprak", ["+9", "+9", "+9", "+6", "+6", "+6", "+6", "+3", "+3", "+3", "+3", "0", "0", "0"])
-      _mmo_c3_satir("2 m derinliğe kadar dış duvara bitişik toprak", ["+3", "+3", "+3", "0", "0", "0", "0", "-3", "-3", "-3", "-3", "-6", "-6", "-6"])
-      _mmo_c3_satir("Kaloriferle ısıtılan hacimlerle çevrili ısıtılmayan hacim", ["+15"] * 14)
-      _mmo_c3_satir("Soba ile ısıtılan hacimlerle çevrili ısıtılmayan hacim", ["+10"] * 14)
-      _mmo_c3_satir("Kazan dairesi", ["+15 ~ +20"] * 14)
-
+          for _j, _v in enumerate(_vals):
+              _cells[_j].text = _v
       for _ri, _row in enumerate(_mmo_c3_tbl.rows):
-          for _cell in _row.cells:
+          for _ci, _cell in enumerate(_row.cells):
+              _cell.width = Cm(4.0 if _ci == 0 else 0.86)
               _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-              for _par in _cell.paragraphs:
-                  _par.paragraph_format.space_before = Pt(0)
-                  _par.paragraph_format.space_after = Pt(0)
-                  _par.paragraph_format.line_spacing = 1.0
-                  for _run in _par.runs:
-                      _run.font.name = "Times New Roman"
-                      _run.font.size = Pt(12)
+              for _p in _cell.paragraphs:
+                  _p.alignment = WD_ALIGN_PARAGRAPH.LEFT if _ci == 0 else WD_ALIGN_PARAGRAPH.CENTER
+                  _p.paragraph_format.space_before = Pt(1)
+                  _p.paragraph_format.space_after = Pt(1)
+                  _p.paragraph_format.keep_together = True
+                  for _r in _p.runs:
+                      _r.font.name = "Times New Roman"
+                      _r.font.size = Pt(8 if _ci else 8.5)
                       if _ri == 0:
-                          _run.bold = True
-          if _ri == 0:
-              for _cell in _row.cells:
+                          _r.bold = True
+              if _ri == 0:
                   _tcPr = _cell._tc.get_or_add_tcPr()
                   _shd = OxmlElement("w:shd")
                   _shd.set(qn("w:fill"), "D9D9D9")
                   _tcPr.append(_shd)
-
+              if _ci > 0:
+                  _cell._tc.get_or_add_tcPr().append(OxmlElement("w:noWrap"))
       _mmo_c3_dip = doc.add_paragraph()
       _mmo_c3_dip.paragraph_format.space_before = Pt(1)
       _mmo_c3_dip.paragraph_format.space_after = Pt(4)
       _mmo_c3_dip_run = _mmo_c3_dip.add_run("1) Tatil vb. nedenle uzunca bir zaman kesinti olmayacaksa.")
       _mmo_c3_dip_run.font.name = "Times New Roman"
-      _mmo_c3_dip_run.font.size = Pt(10)
+      _mmo_c3_dip_run.font.size = Pt(9)
+
+      # MMO ek çizelgeleri — kaynak görsellerden düzenlenebilir Word tablolarına aktarıldı.
+      _mmo_cizelge_ekle(
+          "Birleştirilmiş Arttırım – Çizelge 4",
+          ["İşletme biçimi", "İşletme süresi", "0,1–0,29", "0,30–0,69", "0,70–1,49", "≥1,50"],
+          [
+              ["I", "Sürekli işletme", "7", "7", "7", "7"],
+              ["II", "10 saate kadar kesintili işletme", "20", "15", "15", "15"],
+              ["III", "14 saate kadar kesintili işletme", "30", "25", "20", "15"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Yön Arttırımı – Çizelge 5",
+          ["Yön", "G", "GB", "B", "KB", "K", "KD", "D", "GD"],
+          [["Arttırım miktarı ZH (%)", "-5", "-5", "0", "+5", "+5", "+5", "0", "-5"]],
+      )
+      _mmo_cizelge_ekle(
+          "Kaliteli ve Normal Boyutlu Kapı ve Pencereler İçin Aralıkların a-Sızdırganlığı – Çizelge 7",
+          ["Malzeme", "Pencere / kapı şekli", "a (m³/h·m)"],
+          [
+              ["Ağaç çerçeveli pencere", "Tek pencere", "3,0"],
+              ["Ağaç çerçeveli pencere", "Muntabık pencere", "2,5"],
+              ["Ağaç çerçeveli pencere", "Sızdırmazlığı garantilenmiş tek ve çift camlı pencere", "2,0"],
+              ["Metal çerçeveli pencere", "Tek pencere", "1,5"],
+              ["Metal çerçeveli pencere", "Muntabık pencere", "1,5"],
+              ["Metal çerçeveli pencere", "Sızdırmazlığı garantilenmiş tek ve çift camlı pencere", "1,2"],
+              ["İç kapılar", "Sızdırmazlığı olmayan eşiksiz kapı", "40"],
+              ["İç kapılar", "Sızdırmaz eşikli kapı", "15"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "R Oda Özelliği – Çizelge 8",
+          ["Pencere cinsi", "İç kapı durumu", "FA / FT oranı", "R"],
+          [
+              ["Ağaç çerçeveli pencere", "Sızdırır", "<3", "0,9"],
+              ["Ağaç çerçeveli pencere", "Sızdırmaz", "<1,5", "0,9"],
+              ["Metal çerçeveli pencere", "Sızdırır", "<6", "0,9"],
+              ["Metal çerçeveli pencere", "Sızdırmaz", "<2,5", "0,9"],
+              ["Ağaç çerçeveli pencere", "Sızdırır", "3–9", "0,7"],
+              ["Ağaç çerçeveli pencere", "Sızdırmaz", "1,5–3", "0,7"],
+              ["Metal çerçeveli pencere", "Sızdırır", "6–20", "0,7"],
+              ["Metal çerçeveli pencere", "Sızdırmaz", "2,5–6", "0,7"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Aralık Boylarının Yaklaşık Belirlenmesi – Çizelge 9",
+          ["Pencere / kapı türü", "h (m)", "Ω = L/F"],
+          [
+              ["Herhangi sayıda kanadı olan pencere", "0,50", "7,2"],
+              ["Herhangi sayıda kanadı olan pencere", "0,63", "6,2"],
+              ["Herhangi sayıda kanadı olan pencere", "0,75", "5,3"],
+              ["Herhangi sayıda kanadı olan pencere", "0,88", "4,9"],
+              ["Herhangi sayıda kanadı olan pencere", "1,00", "4,5"],
+              ["Herhangi sayıda kanadı olan pencere", "1,25", "4,1"],
+              ["Herhangi sayıda kanadı olan pencere", "1,50", "3,7"],
+              ["Herhangi sayıda kanadı olan pencere", "2,00", "3,3"],
+              ["Herhangi sayıda kanadı olan pencere", "2,50", "3,0"],
+              ["Kapılar ve pencereler – çift kanatlı", "2,50", "3,3"],
+              ["Kapılar ve pencereler – tek kanatlı", "2,10", "2,6"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "H – Yapı Isı Özelliği – Çizelge 10",
+          ["Bölge", "Yapının durumu", "Sıra ev H", "Tek ev H", "Rüzgâr hızı (m/s)"],
+          [
+              ["Normal bölge", "Korunmuş durum", "0,24", "0,34", "4"],
+              ["Normal bölge", "Serbest durum", "0,41", "0,58", "6"],
+              ["Normal bölge", "Olağanüstü serbest durum", "0,60", "0,84", "8"],
+              ["Rüzgârlı bölge", "Korunmuş durum", "0,41", "0,58", "6"],
+              ["Rüzgârlı bölge", "Serbest durum", "0,60", "0,84", "8"],
+              ["Rüzgârlı bölge", "Olağanüstü serbest durum", "0,82", "1,13", "10"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Katsayı Arttırımı Tablosu",
+          ["Katsayı / yükseklik", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"],
+          [
+              ["%0", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "3,2.1.", "4,3.2.1.", "5,4.3.2.1."],
+              ["%5", "4", "4", "5.4", "5.4", "5.4", "6.5.4", "6.5.4", "6.5.4", "6.5.4", "6.5.4", "7.6.5", "8.7.6"],
+              ["%10", "", "5", "6", "6", "7.8", "8.7", "9.8.7", "9.8.7", "9.8.7", "9.8.7", "10.9.8", "11.10.9"],
+              ["%15", "", "", "", "7", "8", "9", "10", "10.11", "11.10", "12.11", "13.12.10", "14.13.12"],
+              ["%20", "", "", "", "", "", "", "", "11", "12", "13", "14", "15"],
+          ],
+      )
 
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
