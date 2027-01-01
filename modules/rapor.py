@@ -5384,6 +5384,29 @@ if _rapor_olustur_sidebar:
           ],
       )
 
+      # -----------------------------------------------------------------------
+      # 8.2 ISIL YÜKLER — şimdilik yalnızca başlıklar oluşturulur.
+      # Isıtma/soğutma altındaki yük kalemleri ve toplamlar sonraki adımda
+      # kullanıcının vereceği sıraya göre eklenecektir.
+      # -----------------------------------------------------------------------
+      _r82_aktif = bool(st.session_state.get("rapor_bolum_8", True)) and bool(
+          st.session_state.get("rapor_bolum_82", True)
+      )
+      _r821_aktif = bool(st.session_state.get("rapor_bolum_821", True))
+      _r822_aktif = bool(st.session_state.get("rapor_bolum_822", True))
+      if _r82_aktif and (_r821_aktif or _r822_aktif):
+          # 8.1 rapora alınmamışsa 8. ana başlığını burada oluştur.
+          if not st.session_state.get("rapor_bolum_81", True):
+              ana_baslik_ekle("8. ISITMA TESİSATI")
+          _r82_baslik = doc.add_heading("8.2 ISIL YÜKLER", level=2)
+          _r82_baslik.paragraph_format.keep_with_next = True
+          if _r821_aktif:
+              _r821_baslik = doc.add_heading("8.2.1 ISITMA TESİSATI", level=3)
+              _r821_baslik.paragraph_format.keep_with_next = True
+          if _r822_aktif:
+              _r822_baslik = doc.add_heading("8.2.2 SOĞUTMA TESİSATI", level=3)
+              _r822_baslik.paragraph_format.keep_with_next = True
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
