@@ -5445,6 +5445,13 @@ if _rapor_olustur_sidebar:
               if _plaka_kcal_h <= 0:
                   _plaka_kcal_h = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0)
               _plaka_kw = _plaka_kcal_h * 0.001163
+              # Varsayılan değer sıhhi tesisattan otomatik gelir; manuel seçim
+              # açıksa raporda kullanıcının girdiği W değeri esas alınır.
+              if st.session_state.get("isil_yuk_plakali_manuel_aktif_v1", False):
+                  _plaka_kw = max(
+                      0.0,
+                      float(st.session_state.get("isil_yuk_plakali_manuel_w_v1", 0) or 0) / 1000.0
+                  )
 
               # 6.3.3'te seçilen sisteme göre yalnızca ilgili devreyi aktar.
               # Boyler tipleri boyler devresi; plakalı eşanjör seçimi ise eşanjör
