@@ -5017,56 +5017,6 @@ if _rapor_olustur_sidebar:
               ["Diğer odalar için", "1"],
           ],
       )
-      # İşletme rejimi, kullanıcının belirttiği şekilde Isı Kaybı Excel'inin
-      # I sütunu / 15. satırından (0-tabanlı index [14, 0]) okunur.
-      import io as _mmo_io
-      import re as _mmo_re
-      _mmo_secili_isletme = None
-      _mmo_raw = st.session_state.get("_mahal_excel_bytes_v1")
-      _mmo_fname = str(st.session_state.get("_mahal_excel_adi_v1", "") or "").lower()
-      if _mmo_raw:
-          try:
-              _mmo_engine = "xlrd" if _mmo_fname.endswith(".xls") and not _mmo_fname.endswith(".xlsx") else "openpyxl"
-              _mmo_df = pd.read_excel(_mmo_io.BytesIO(bytes(_mmo_raw)), sheet_name=0, header=None, dtype=str, engine=_mmo_engine)
-              # Excel I15: 15. satır (index 14), I sütunu (index 8).
-              _mmo_hucre = str(_mmo_df.iloc[14, 8] if _mmo_df.shape[0] > 14 and _mmo_df.shape[1] > 8 else "").upper()
-              _mmo_hucre = _mmo_hucre.replace("İ", "I").replace("Ş", "S").replace("Ü", "U").replace(". ", " ")
-              _mmo_match = _mmo_re.search(r"(?<![A-Z])(?:III|II|I)(?![A-Z])", _mmo_hucre)
-              if _mmo_match:
-                  _mmo_secili_isletme = _mmo_match.group(0)
-          except Exception as _mmo_err:
-              st.warning(f"Isı Kaybı Excel dosyasının I15 hücresi okunamadı: {_mmo_err}")
-
-      # Çizelge 8.3'teki II. işletme için raporda kullanılan ZD değeri 15'tir.
-      _mmo_zd = {"I": "7", "II": "15", "III": "25"}.get(_mmo_secili_isletme)
-      if _mmo_secili_isletme and _mmo_zd:
-          _mmo_not = doc.add_paragraph()
-          _mmo_not.paragraph_format.left_indent = Cm(0.75)
-          _mmo_not.paragraph_format.space_before = Pt(2)
-          _mmo_not.paragraph_format.space_after = Pt(6)
-          _mmo_not.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-          _mmo_run = _mmo_not.add_run("Yapı için ")
-          _mmo_run.font.name = "Times New Roman"
-          _mmo_run.font.size = Pt(12)
-          _mmo_em = _mmo_not.add_run(f"{_mmo_secili_isletme}. İşletme")
-          _mmo_em.bold = True
-          _mmo_em.underline = True
-          _mmo_em.font.name = "Times New Roman"
-          _mmo_em.font.size = Pt(12)
-          _mmo_run = _mmo_not.add_run(" rejimi seçilecektir ve Çizelge 8.3 den ")
-          _mmo_run.font.name = "Times New Roman"
-          _mmo_run.font.size = Pt(12)
-          _mmo_em = _mmo_not.add_run(f"ZD={_mmo_zd}")
-          _mmo_em.bold = True
-          _mmo_em.underline = True
-          _mmo_em.font.name = "Times New Roman"
-          _mmo_em.font.size = Pt(12)
-          _mmo_run = _mmo_not.add_run(" kabul edilmiştir.")
-          _mmo_run.font.name = "Times New Roman"
-          _mmo_run.font.size = Pt(12)
-      else:
-          st.warning("Isı Kaybı Excel dosyasının I15 hücresinde I / II / III işletme rejimi bulunamadı; rejim notu rapora eklenmedi.")
-
       # MMO Çizelge 3 — resim yerine düzenlenebilir Word tablosu.
       _mmo_c3_baslik = doc.add_paragraph(style="List Bullet")
       _mmo_c3_baslik.paragraph_format.space_before = Pt(5)
@@ -5162,8 +5112,7 @@ if _rapor_olustur_sidebar:
           _mmo_c3_not.paragraph_format.space_after = Pt(2)
           _mmo_c3_not.paragraph_format.keep_with_next = True
           _mmo_c3_not_run = _mmo_c3_not.add_run(
-              f"Isıtılmayan mahal sıcaklıkları – {iklim_veri['kis_kt']} °C dış sıcaklık için aşağıdaki gibi alınmıştır "
-              f"(Çizelge 3'teki en yakın sütun: {_mmo_c3_kaynak_dis:+g} °C)."
+              f"Isıtılmayan mahal sıcaklıkları – {iklim_veri['kis_kt']} °C dış sıcaklık için aşağıdaki gibi alınmıştır."
           )
           _mmo_c3_not_run.font.name = "Times New Roman"
           _mmo_c3_not_run.font.size = Pt(12)
@@ -5193,6 +5142,57 @@ if _rapor_olustur_sidebar:
               ["III", "14 saate kadar kesintili işletme", "30", "25", "20", "15"],
           ],
       )
+
+      # İşletme rejimi, kullanıcının belirttiği şekilde Isı Kaybı Excel'inin
+      # I sütunu / 15. satırından (0-tabanlı index [14, 8]) okunur; 1/I, 2/II, 3/III eşlemesi uygulanır.
+      import io as _mmo_io
+      import re as _mmo_re
+      _mmo_secili_isletme = None
+      _mmo_raw = st.session_state.get("_mahal_excel_bytes_v1")
+      _mmo_fname = str(st.session_state.get("_mahal_excel_adi_v1", "") or "").lower()
+      if _mmo_raw:
+          try:
+              _mmo_engine = "xlrd" if _mmo_fname.endswith(".xls") and not _mmo_fname.endswith(".xlsx") else "openpyxl"
+              _mmo_df = pd.read_excel(_mmo_io.BytesIO(bytes(_mmo_raw)), sheet_name=0, header=None, dtype=str, engine=_mmo_engine)
+              # Excel I15: 15. satır (index 14), I sütunu (index 8).
+              _mmo_hucre = str(_mmo_df.iloc[14, 8] if _mmo_df.shape[0] > 14 and _mmo_df.shape[1] > 8 else "").upper()
+              _mmo_hucre = _mmo_hucre.replace("İ", "I").replace("Ş", "S").replace("Ü", "U").replace(". ", " ")
+              _mmo_match = _mmo_re.search(r"(?<![A-Z])(?:III|II|I)(?![A-Z])", _mmo_hucre)
+              if _mmo_match:
+                  _mmo_secili_isletme = _mmo_match.group(0)
+          except Exception as _mmo_err:
+              st.warning(f"Isı Kaybı Excel dosyasının I15 hücresi okunamadı: {_mmo_err}")
+
+      # Çizelge 8.3'teki II. işletme için raporda kullanılan ZD değeri 15'tir.
+      _mmo_zd = {"I": "7", "II": "15", "III": "25"}.get(_mmo_secili_isletme)
+      if _mmo_secili_isletme and _mmo_zd:
+          _mmo_not = doc.add_paragraph()
+          _mmo_not.paragraph_format.left_indent = Cm(0.75)
+          _mmo_not.paragraph_format.space_before = Pt(2)
+          _mmo_not.paragraph_format.space_after = Pt(6)
+          _mmo_not.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+          _mmo_run = _mmo_not.add_run("Yapı için ")
+          _mmo_run.font.name = "Times New Roman"
+          _mmo_run.font.size = Pt(12)
+          _mmo_em = _mmo_not.add_run(f"{_mmo_secili_isletme}. İşletme")
+          _mmo_em.bold = True
+          _mmo_em.underline = True
+          _mmo_em.font.name = "Times New Roman"
+          _mmo_em.font.size = Pt(12)
+          _mmo_run = _mmo_not.add_run(" rejimi seçilecektir ve Çizelge 8.3 den ")
+          _mmo_run.font.name = "Times New Roman"
+          _mmo_run.font.size = Pt(12)
+          _mmo_em = _mmo_not.add_run(f"ZD={_mmo_zd}")
+          _mmo_em.bold = True
+          _mmo_em.underline = True
+          _mmo_em.font.name = "Times New Roman"
+          _mmo_em.font.size = Pt(12)
+          _mmo_run = _mmo_not.add_run(" kabul edilmiştir.")
+          _mmo_run.font.name = "Times New Roman"
+          _mmo_run.font.size = Pt(12)
+      else:
+          st.warning("Isı Kaybı Excel dosyasının I15 hücresinde I / II / III işletme rejimi bulunamadı; rejim notu rapora eklenmedi.")
+
       _mmo_cizelge_ekle(
           "Yön Arttırımı – Çizelge 5",
           ["Yön", "G", "GB", "B", "KB", "K", "KD", "D", "GD"],
