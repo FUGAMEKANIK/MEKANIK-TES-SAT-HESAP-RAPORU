@@ -13,7 +13,6 @@ def _yangin_mevzuat_atiflarini_kaldir(metin):
 
 import re
 # Rapor Oluştur Butonu
-_proje_otomatik_kaydet()
 
 _rapor_olustur_sidebar = st.session_state.pop("_rapor_olustur_istegi_v134", False)
 if _rapor_olustur_sidebar:
@@ -5393,6 +5392,10 @@ if _rapor_olustur_sidebar:
       _r821_aktif = bool(st.session_state.get("rapor_bolum_821", True))
       _r822_aktif = bool(st.session_state.get("rapor_bolum_822", True))
 
+      # Cm, raporun bazı önceki bölümlerinde yerel import edildiği için
+      # burada ayrıca tanımlanır; 8.2 biçimlendirmesi Inches kullanır.
+      from docx.shared import Cm, Inches, Pt
+
       def _isil_satir(_ad, _w, _seviye=0, _kalin=False, _gri=False):
           _p = doc.add_paragraph()
           _p.paragraph_format.space_before = Pt(0)
@@ -5425,11 +5428,22 @@ if _rapor_olustur_sidebar:
               _devreler = []
 
               # Sıhhi tesisat hesaplarından yalnızca seçilmiş sistemin yükünü aktar.
-              _boyler_tip = str(st.session_state.get("boyler_secili_tip_v57", "TEK SERPANTİNLİ BOYLER"))
+              _boyler_tip = str(st.session_state.get("boyler_secili_tip_v57", "TEK SERPANTİNLİ BOYLER") or "").strip().upper()
+              # 6.3.3'teki nihai kullanıcı değerini esas al. Eski kayıtlar için
+              # hesaplanan kcal/h alanından da güvenli geri dönüş sağla.
               _boyler_kw = float(st.session_state.get("boyler_q_kw_final_v63", 0) or 0)
+              if _boyler_kw <= 0:
+                  _boyler_kw = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0) * 0.001163
               _plaka_sonuc = st.session_state.get("plakali_esanjör_secim_sonucu_v75", {}) or {}
-              _plaka_kw = float(_plaka_sonuc.get("q_toplam_kcal_h", 0) or 0) * 0.001163
-              if _boyler_tip == "PLAKALI EŞANJÖR":
+              _plaka_kcal_h = float(_plaka_sonuc.get("q_toplam_kcal_h", 0) or 0)
+              if _plaka_kcal_h <= 0:
+                  _plaka_kcal_h = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0)
+              _plaka_kw = _plaka_kcal_h * 0.001163
+
+              # 6.3.3'te seçilen sisteme göre yalnızca ilgili devreyi aktar.
+              # Boyler tipleri boyler devresi; plakalı eşanjör seçimi ise eşanjör
+              # devresi olarak raporlanır. Sıfır/hesaplanmamış yük yazdırılmaz.
+              if "PLAKALI" in _boyler_tip or "EŞANJÖR" in _boyler_tip or "ESANJÖR" in _boyler_tip:
                   if _plaka_kw > 0:
                       _devreler.append(("KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ", [("KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ", _plaka_kw * 1000)], True))
               elif _boyler_kw > 0:
