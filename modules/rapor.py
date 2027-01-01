@@ -4568,9 +4568,27 @@ if _rapor_olustur_sidebar:
                       _k_kcal_num = _k_num(_k_kcal)
                       if _k_w_num is None and _k_kcal_num is None:
                           continue
+                      # K açıklamalarında eski Excel/Windows karakter kodlamasından
+                      # kaynaklanan bozuk Türkçe harfleri rapora taşımamak için,
+                      # yalnızca açıklama alanını güvenli biçimde düzelt.
+                      _k_desc_text = "" if _k_desc is None or pd.isna(_k_desc) else str(_k_desc).strip()
+                      _k_desc_map = {
+                          "Dd1": "Dış duvar", "Dd2": "Dış duvar",
+                          "Tdu1": "Tt. duvar",
+                          "Tdö1": "Tt. döşeme", "Tdö2": "Tt. döşeme",
+                          "Ça1": "Çatı", "Ça2": "Çatı",
+                          "P1": "Dış pencere", "P2": "Dış pencere",
+                          "GL01": "Dış pencere", "GL04": "Dış pencere",
+                          "YK1": "Dış kapı", "MK1": "Dış kapı",
+                          "FT1": "Dış kapı", "SK1": "Dış kapı",
+                          "İd1": "İç duvar",
+                      }
+                      _k_symbol_text = str(_k_symbol).strip()
+                      if any(ch in _k_desc_text for ch in ("ý", "Ý", "þ", "Þ", "ð", "Ð", "Ã", "Â")):
+                          _k_desc_text = _k_desc_map.get(_k_symbol_text, _k_desc_text)
                       _k_records.append((
-                          str(_k_symbol).strip(),
-                          "" if _k_desc is None or pd.isna(_k_desc) else str(_k_desc).strip(),
+                          _k_symbol_text,
+                          _k_desc_text,
                           _k_w_num,
                           _k_kcal_num,
                       ))
