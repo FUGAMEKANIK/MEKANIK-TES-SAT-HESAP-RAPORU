@@ -5084,9 +5084,12 @@ if _rapor_olustur_sidebar:
           _tbl.style = "Table Grid"
           _tbl.autofit = False
           _ncol = len(_basliklar)
-          _font_pt = 8 if _ncol >= 20 else (8.5 if _ncol >= 15 else (9 if _ncol >= 8 else 10))
+          _cizelge8_ozel = "Çizelge 8" in str(_baslik)
+          _font_pt = 11 if _cizelge8_ozel else (8 if _ncol >= 20 else (8.5 if _ncol >= 15 else (9 if _ncol >= 8 else 10)))
           _first_cm = 2.35 if _ncol >= 15 else 2.5
           _rest_cm = (16.0 - _first_cm) / max(1, _ncol - 1)
+          # Çizelge 8: metin alanının tamamını kullan, dört sütunu dengeli dağıt.
+          _cizelge8_genislikler = [4.5, 4.5, 4.5, 2.5] if _cizelge8_ozel else None
           for _j, _v in enumerate(_basliklar):
               _tbl.rows[0].cells[_j].text = str(_v)
           for _vals in _satirlar:
@@ -5096,7 +5099,9 @@ if _rapor_olustur_sidebar:
           for _ri, _row in enumerate(_tbl.rows):
               for _ci, _cell in enumerate(_row.cells):
                   _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                  if _ncol >= 8:
+                  if _cizelge8_ozel:
+                      _cell.width = Cm(_cizelge8_genislikler[_ci])
+                  elif _ncol >= 8:
                       _cell.width = Cm(_first_cm if _ci == 0 else _rest_cm)
                   for _p in _cell.paragraphs:
                       _p.alignment = WD_ALIGN_PARAGRAPH.CENTER if (_ri == 0 or _ci > 0) else WD_ALIGN_PARAGRAPH.LEFT
