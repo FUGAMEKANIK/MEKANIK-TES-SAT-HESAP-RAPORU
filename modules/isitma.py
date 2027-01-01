@@ -199,32 +199,22 @@ def _isil_yuk_zon_ekle(state_key, devre_key, devre_adi):
     st.session_state[state_key] = zonlar
 
 
-def _isil_yuk_zon_sil_istek(state_key, zon_id):
-    """Silme isteğini kaydeder; zon listesi sonraki çizimde güvenle güncellenir."""
-    st.session_state[f"{state_key}_sil_istek"] = str(zon_id)
-
-
 def _isil_yuk_zon_editor(devre_key, devre_adi):
     """Devre zonlarını proje oturumunda saklar; ad ve yük elle düzenlenebilir."""
     state_key = f"isil_yuk_zonlari_{devre_key}_v1"
     if state_key not in st.session_state:
         st.session_state[state_key] = []
 
-    # Silme callback'inden gelen isteği widget'lar çizilmeden önce uygula.
-    sil_istek_key = f"{state_key}_sil_istek"
-    silinecek_id = st.session_state.pop(sil_istek_key, None)
-    if silinecek_id is not None:
-        st.session_state[state_key] = [
-            z for z in st.session_state.get(state_key, [])
-            if str(z.get("id")) != str(silinecek_id)
-        ]
-
     st.markdown(f"**{devre_adi}**")
     zonlar = st.session_state[state_key]
-    for i, zon in enumerate(zonlar):
+    silinecek_id = None
+
+    # Önce mevcut zon widget'larını çiz; silme kararını sadece yerel değişkende tut.
+    for i, zon in enumerate(list(zonlar)):
         zon_id = str(zon.get("id", i))
         ad_key = f"{state_key}_ad_{zon_id}"
         w_key = f"{state_key}_w_{zon_id}"
+
         if ad_key not in st.session_state:
             st.session_state[ad_key] = str(zon.get("ad", ""))
         if w_key not in st.session_state:
@@ -242,19 +232,32 @@ def _isil_yuk_zon_editor(devre_key, devre_adi):
                 key=w_key, label_visibility="collapsed", format="%.0f"
             )
         with c3:
-            st.button(
-                "Sil", key=f"{state_key}_sil_{zon_id}",
-                on_click=_isil_yuk_zon_sil_istek, args=(state_key, zon_id)
-            )
+            if st.button("Sil", key=f"{state_key}_sil_{zon_id}"):
+                silinecek_id = zon_id
 
-        # Widget değerlerini rapor üreticisinin kullandığı zon kayıtlarına aktar.
+        # Widget değerlerini zon kaydına aktar.
         zon["ad"] = st.session_state[ad_key]
         zon["w"] = float(st.session_state[w_key])
 
-    st.button(
-        f"+ {devre_adi} zonu ekle", key=f"{state_key}_ekle",
-        on_click=_isil_yuk_zon_ekle, args=(state_key, devre_key, devre_adi)
-    )
+    # Tüm widget'lar çizildikten sonra veri listesini güncelle.
+    if silinecek_id is not None:
+        st.session_state[state_key] = [
+            z for z in st.session_state[state_key]
+            if str(z.get("id")) != str(silinecek_id)
+        ]
+        st.rerun()
+
+    if st.button(f"+ {devre_adi} zonu ekle", key=f"{state_key}_ekle"):
+        mevcut = st.session_state[state_key]
+        yeni_no = len(mevcut) + 1
+        yeni_id = f"{devre_key}_{yeni_no}_{len(mevcut)}"
+        mevcut.append({
+            "id": yeni_id,
+            "ad": f"ZON-{yeni_no:02d} {devre_adi}",
+            "w": 0.0
+        })
+        st.session_state[state_key] = mevcut
+        st.rerun()
 
 with st.expander("8.2 ISIL YÜKLER", expanded=False):
     st.subheader("8.2 ISIL YÜKLER")
