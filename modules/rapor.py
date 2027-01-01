@@ -5161,6 +5161,44 @@ if _rapor_olustur_sidebar:
           width=Inches(6.2),
       )
 
+      # MMO Çizelge 3'e göre ısıtılmayan mahal sıcaklıkları:
+      # İl için seçilmiş kış tasarım dış hava sıcaklığına en yakın çizelge sütunu kullanılır.
+      import re as _re_mmo_c3
+      _mmo_c3_dis_hava_raw = str(iklim_veri.get("kis_kt", "-3")).replace(",", ".")
+      _mmo_c3_sayi = _re_mmo_c3.search(r"[-+]?\d+(?:\.\d+)?", _mmo_c3_dis_hava_raw)
+      _mmo_c3_dis_hava = float(_mmo_c3_sayi.group()) if _mmo_c3_sayi else -3.0
+      _mmo_c3_dis_hava_sutunlari = [3, 0, -3, -5, -9, -10, -12, -15, -18, -20, -21, -24, -25, -27]
+      _mmo_c3_en_yakin_idx = min(
+          range(len(_mmo_c3_dis_hava_sutunlari)),
+          key=lambda _i: abs(_mmo_c3_dis_hava_sutunlari[_i] - _mmo_c3_dis_hava),
+      )
+      _mmo_c3_cati_k_lt_2 = [12, 9, 6, 3, 0, -1, -3, -6, -9, -10, -12, -12, -14, -15]
+      _mmo_c3_doseme_alti_toprak = [9, 9, 9, 9, 6, 6, 6, 6, 3, 3, 3, 3, 3, 0]
+      _mmo_c3_topraga_bit_isik_duvar = [3, 3, 3, 0, 0, 0, 0, 0, -3, -3, -3, -3, -3, -6]
+
+      _mmo_c3_degerler = [
+          ("Isı Santralı", "+15 ~ +20 °C"),
+          ("Döşeme altı toprak", f"{_mmo_c3_doseme_alti_toprak[_mmo_c3_en_yakin_idx]:+g} °C"),
+          ("Toprağa bitişik duvar", f"{_mmo_c3_topraga_bit_isik_duvar[_mmo_c3_en_yakin_idx]:+g} °C"),
+          ("Çatı arası", f"{_mmo_c3_cati_k_lt_2[_mmo_c3_en_yakin_idx]:+g} °C"),
+      ]
+      _mmo_c3_aciklama = doc.add_paragraph(style="List Bullet")
+      _mmo_c3_aciklama.paragraph_format.space_before = Pt(2)
+      _mmo_c3_aciklama.paragraph_format.space_after = Pt(1)
+      _mmo_c3_aciklama.paragraph_format.keep_with_next = True
+      _mmo_c3_run = _mmo_c3_aciklama.add_run(
+          f"Isıtılmayan mahal sıcaklıkları – {_mmo_c3_dis_hava:g} °C dış sıcaklık için aşağıdaki gibi alınmıştır."
+      )
+      _mmo_c3_run.font.name = "Times New Roman"
+      _mmo_c3_run.font.size = Pt(12)
+      for _mmo_c3_adi, _mmo_c3_deger in _mmo_c3_degerler:
+          _mmo_c3_satir = doc.add_paragraph(style="List Bullet 2")
+          _mmo_c3_satir.paragraph_format.left_indent = Inches(0.5)
+          _mmo_c3_satir.paragraph_format.space_after = Pt(0)
+          _mmo_c3_run = _mmo_c3_satir.add_run(f"{_mmo_c3_adi}: {_mmo_c3_deger}")
+          _mmo_c3_run.font.name = "Times New Roman"
+          _mmo_c3_run.font.size = Pt(12)
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
