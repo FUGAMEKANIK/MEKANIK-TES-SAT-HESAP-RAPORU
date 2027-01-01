@@ -5398,20 +5398,23 @@ if _rapor_olustur_sidebar:
       # Cm, raporun bazı önceki bölümlerinde yerel import edildiği için
       # burada ayrıca tanımlanır; 8.2 biçimlendirmesi Inches kullanır.
       from docx.shared import Cm, Inches, Pt
+      from docx.enum.text import WD_TAB_ALIGNMENT
 
       def _isil_satir(_ad, _w, _seviye=0, _kalin=False, _gri=False):
           _p = doc.add_paragraph()
           _p.paragraph_format.space_before = Pt(0)
           _p.paragraph_format.space_after = Pt(1)
           _p.paragraph_format.left_indent = Inches(0.25 + 0.38 * _seviye)
-          _p.paragraph_format.tab_stops.add_tab_stop(Inches(5.55))
+          # Değer ve W satırın sağ kenarına hizalanır; uzun başlıkta alta düşmez.
+          _sec = doc.sections[0]
+          _usable_width = _sec.page_width - _sec.left_margin - _sec.right_margin
+          _usable_width -= _p.paragraph_format.left_indent
+          _p.paragraph_format.tab_stops.add_tab_stop(_usable_width, WD_TAB_ALIGNMENT.RIGHT)
           _r = _p.add_run(str(_ad))
           _r.bold = bool(_kalin)
           _r.italic = (_seviye > 0 and not _kalin)
-          _p.add_run("\t: " + f"{float(_w):,.0f}".replace(",", ".") + " W")
-          if _kalin:
-              for _run in _p.runs:
-                  _run.bold = True
+          _value_run = _p.add_run("\\t: " + f"{float(_w):,.0f}".replace(",", ".") + " W")
+          _value_run.bold = bool(_kalin)
           if _gri:
               _ppr = _p._p.get_or_add_pPr()
               _shd = OxmlElement("w:shd")
@@ -5468,10 +5471,10 @@ if _rapor_olustur_sidebar:
                   _devre_toplam = sum(_w for _, _w in _zonlar)
                   if _devre_toplam <= 0:
                       continue
-                  _isil_satir(_devre_adi, _devre_toplam, _kalin=False)
+                  # Ana devre başlığı kalın siyah yazılır; toplamı aynı satırdadır.
+                  _isil_satir(_devre_adi, _devre_toplam, _kalin=True)
                   for _zon_adi, _zon_w in _zonlar:
                       _isil_satir(_zon_adi, _zon_w, _seviye=1)
-                  _isil_satir("Ana " + _devre_adi.lower() + " toplam ısıl yükü", _devre_toplam, _kalin=True, _gri=True)
                   _genel_toplam += _devre_toplam
               if _genel_toplam > 0:
                   _isil_satir("Isıl Yük Genel Toplam", _genel_toplam, _kalin=True, _gri=True)
