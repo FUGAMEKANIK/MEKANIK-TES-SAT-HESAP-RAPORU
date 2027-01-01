@@ -837,24 +837,6 @@ def _proje_ac(proje_id):
         st.session_state["proje_yukleme_bildirimi"] = f"Proje açılamadı: {hata}"
 
 
-def _proje_otomatik_kaydet():
-    """Aktif yerel projeyi her Streamlit rerun'unda günceller.
-    Dışarıdan yüklenen projeler tarayıcı güvenliği nedeniyle kaynak dosyaya
-    sessizce geri yazılamaz; onlar için Farklı Kaydet tekrar kullanılmalıdır.
-    """
-    aktif = st.session_state.get("aktif_proje_id", "")
-    kaynak = st.session_state.get("proje_kaynak", "")
-    ad = _proje_adi()
-    if not aktif or kaynak != "yerel" or not ad:
-        return
-    if aktif != _proje_kisa_dosya_adi(ad):
-        return
-    try:
-        _proje_olustur_veya_kaydet(ad, farkli_kaydet=False)
-    except Exception:
-        pass
-
-
 def _proje_dis_dosyayi_yukle_callback():
     """Bilgisayardan seçilen .proje.json dosyasını gerçekten oku ve bir sonraki
     rerunda uygulanmak üzere beklet.
