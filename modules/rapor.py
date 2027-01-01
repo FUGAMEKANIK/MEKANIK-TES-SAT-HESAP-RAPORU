@@ -5126,6 +5126,63 @@ if _rapor_olustur_sidebar:
       _mmo_c3_dip_run.font.name = "Times New Roman"
       _mmo_c3_dip_run.font.size = Pt(9)
 
+      # Seçilen ilin kış tasarım dış hava sıcaklığına göre Çizelge 3'ten
+      # ısıtılmayan komşu hacim sıcaklıklarını otomatik al.
+      _mmo_c3_dis_sicaklik = None
+      try:
+          _mmo_c3_dis_sicaklik = float(str(iklim_veri.get("kis_kt", "")).replace(",", ".").replace("°C", "").strip())
+      except Exception:
+          _mmo_c3_dis_sicaklik = None
+
+      _mmo_c3_dis_degerler = [3, 0, -3, -5, -9, -10, -12, -15, -18, -20, -21, -24, -25, -27]
+      _mmo_c3_satirlar = {
+          "cati_k_lt_2": [6, 9, 6, 3, 0, -1, -3, -6, -9, -10, -12, -12, -14, -15],
+          "doseme_alti_toprak": [9, 9, 9, 6, 6, 6, 6, 3, 3, 3, 3, 0, 0, 0],
+          "topraga_bit isik_duvar": [3, 3, 3, 0, 0, 0, 0, -3, -3, -3, -3, -6, -6, -6],
+          "isi_santrali": [15] * 14,
+      }
+      _mmo_c3_satirlar["topraga_bitisik_duvar"] = _mmo_c3_satirlar.pop("topraga_bit isik_duvar")
+      if _mmo_c3_dis_sicaklik is not None:
+          # Çizelgede tam karşılığı olmayan tasarım sıcaklıklarında en yakın
+          # yayımlanmış dış hava sıcaklığı sütunu esas alınır.
+          _mmo_c3_idx = min(
+              range(len(_mmo_c3_dis_degerler)),
+              key=lambda _i: abs(_mmo_c3_dis_degerler[_i] - _mmo_c3_dis_sicaklik)
+          )
+          _mmo_c3_kaynak_dis = _mmo_c3_dis_degerler[_mmo_c3_idx]
+          _mmo_c3_sonuc = [
+              ("Isı Santralı", "+15 ~ +20 °C"),
+              ("Döşeme altı toprak", f"{_mmo_c3_satirlar['doseme_alti_toprak'][_mmo_c3_idx]:+g} °C"),
+              ("Toprağa bitişik duvar", f"{_mmo_c3_satirlar['topraga_bitisik_duvar'][_mmo_c3_idx]:+g} °C"),
+              # Çatı arası satırında K<2 kabulü; Çizelge 3'ün ilk çatı arası satırı.
+              ("Çatı arası (K < 2)", f"{_mmo_c3_satirlar['cati_k_lt_2'][_mmo_c3_idx]:+g} °C"),
+          ]
+          _mmo_c3_not = doc.add_paragraph(style="List Bullet")
+          _mmo_c3_not.paragraph_format.space_before = Pt(3)
+          _mmo_c3_not.paragraph_format.space_after = Pt(2)
+          _mmo_c3_not.paragraph_format.keep_with_next = True
+          _mmo_c3_not_run = _mmo_c3_not.add_run(
+              f"Isıtılmayan mahal sıcaklıkları – {iklim_veri['kis_kt']} °C dış sıcaklık için aşağıdaki gibi alınmıştır "
+              f"(Çizelge 3'teki en yakın sütun: {_mmo_c3_kaynak_dis:+g} °C)."
+          )
+          _mmo_c3_not_run.font.name = "Times New Roman"
+          _mmo_c3_not_run.font.size = Pt(12)
+          for _mmo_c3_ad, _mmo_c3_deger in _mmo_c3_sonuc:
+              _mmo_c3_p = doc.add_paragraph(style="List Bullet 2")
+              _mmo_c3_p.paragraph_format.left_indent = Cm(1.25)
+              _mmo_c3_p.paragraph_format.first_line_indent = Cm(0)
+              _mmo_c3_p.paragraph_format.space_before = Pt(0)
+              _mmo_c3_p.paragraph_format.space_after = Pt(0)
+              _mmo_c3_p.paragraph_format.keep_together = True
+              _mmo_c3_r1 = _mmo_c3_p.add_run(f"{_mmo_c3_ad}: ")
+              _mmo_c3_r1.font.name = "Times New Roman"
+              _mmo_c3_r1.font.size = Pt(12)
+              _mmo_c3_r2 = _mmo_c3_p.add_run(_mmo_c3_deger)
+              _mmo_c3_r2.font.name = "Times New Roman"
+              _mmo_c3_r2.font.size = Pt(12)
+      else:
+          st.warning("Seçilen ilin kış dış hava sıcaklığı okunamadığı için Çizelge 3 altındaki mahal sıcaklıkları rapora eklenemedi.")
+
       # MMO ek çizelgeleri — kaynak görsellerden düzenlenebilir Word tablolarına aktarıldı.
       _mmo_cizelge_ekle(
           "Birleştirilmiş Arttırım – Çizelge 4",
