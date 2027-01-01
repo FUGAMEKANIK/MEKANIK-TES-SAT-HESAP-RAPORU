@@ -185,3 +185,19 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
                 )
             )
     st.session_state["isitma_genel_notlar_v1"] = _secimler
+
+
+# -----------------------------------------------------------------------
+# 8.2 ISIL YÜKLER
+# Şimdilik yalnızca bölüm başlıkları açılmıştır; hesap ve içerikler
+# kullanıcının vereceği alt başlıklara göre daha sonra eklenecektir.
+# -----------------------------------------------------------------------
+with st.expander("8.2 ISIL YÜKLER", expanded=False):
+    st.subheader("8.2 ISIL YÜKLER")
+    st.caption("Isıtma ve soğutma ısıl yükleri bu bölüm altında ayrı ayrı gösterilecektir.")
+
+    with st.expander("8.2.1 ISITMA TESİSATI", expanded=False):
+        st.subheader("8.2.1 ISITMA TESİSATI")
+
+    with st.expander("8.2.2 SOĞUTMA TESİSATI", expanded=False):
+        st.subheader("8.2.2 SOĞUTMA TESİSATI")
