@@ -5086,6 +5086,63 @@ if _rapor_olustur_sidebar:
               ["III", "30", "25", "20", "15"],
           ],
       )
+      # İşletme rejimini projeye yüklenen ısı kaybı / ısı kazancı / K değeri
+      # Excel dosyalarının tüm sayfalarında ara. Sabit bir rejim varsayma.
+      def _mmo_isletme_rejimi_bul():
+          import io as _mmo_io
+          import re as _mmo_re
+          _adaylar = []
+          _anahtarlar = ("_mahal_excel_bytes_v1", "_isi_kazanci_excel_bytes_v1", "_k_degeri_excel_bytes_v1")
+          for _key in _anahtarlar:
+              _raw = st.session_state.get(_key)
+              if not _raw:
+                  continue
+              try:
+                  _fname_key = {
+                      "_mahal_excel_bytes_v1": "_mahal_excel_adi_v1",
+                      "_isi_kazanci_excel_bytes_v1": "_isi_kazanci_excel_adi_v1",
+                      "_k_degeri_excel_bytes_v1": "_k_degeri_excel_adi_v1",
+                  }.get(_key, "")
+                  _fname = str(st.session_state.get(_fname_key, "") or "").lower()
+                  _engine = "xlrd" if _fname.endswith(".xls") else "openpyxl"
+                  _sheets = pd.read_excel(_mmo_io.BytesIO(_raw), sheet_name=None, header=None, dtype=str, engine=_engine)
+                  for _sheet in _sheets.values():
+                      for _row in _sheet.fillna("").astype(str).values.tolist():
+                          _line = " ".join(_row)
+                          _norm = _line.upper().replace("İ", "I").replace("Ş", "S").replace("Ü", "U")
+                          if "ISLETME" in _norm or "ATES" in _norm or "REJIM" in _norm:
+                              _adaylar.append(_line)
+              except Exception:
+                  continue
+          _all = " ".join(_adaylar).upper().replace("İ", "I").replace("Ş", "S").replace("Ü", "U")
+          # Açıkça belirtilen işletme numarasını bul; açıklama cümlesi içindeki
+          # I / II / III ifadeleri tek başına yeterli sayılmaz.
+          _patterns = [
+              ("III", r"(?:ISLETME|REJIM|TUR(?:U)?)\s*[:=\-]?\s*(?:III|3)\b|\b(?:III)\.?\s*ISLETME"),
+              ("II", r"(?:ISLETME|REJIM|TUR(?:U)?)\s*[:=\-]?\s*(?:II|2)\b|\bII\.?\s*ISLETME"),
+              ("I", r"(?:ISLETME|REJIM|TUR(?:U)?)\s*[:=\-]?\s*(?:I|1)\b|\bI\.?\s*ISLETME"),
+          ]
+          for _regime, _pat in _patterns:
+              if _mmo_re.search(_pat, _all):
+                  return _regime
+          return None
+
+      _mmo_secili_isletme = _mmo_isletme_rejimi_bul()
+      _mmo_zd = {"I": "7", "II": "15", "III": "25"}.get(_mmo_secili_isletme)
+      if _mmo_secili_isletme and _mmo_zd:
+          _mmo_not = doc.add_paragraph()
+          _mmo_not.paragraph_format.left_indent = Cm(0.75)
+          _mmo_not.paragraph_format.space_before = Pt(2)
+          _mmo_not.paragraph_format.space_after = Pt(6)
+          _mmo_not.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+          _mmo_run = _mmo_not.add_run(
+              f"Yapı için {_mmo_secili_isletme}. İşletme rejimi seçilecektir ve Çizelge 8.3'ten ZD={_mmo_zd} kabul edilmiştir."
+          )
+          _mmo_run.font.name = "Times New Roman"
+          _mmo_run.font.size = Pt(12)
+      else:
+          st.warning("İşletme rejimi yüklenen Excel dosyalarında açık bir I / II / III seçimi olarak bulunamadı. Yanlış değer yazmamak için işletme rejimi açıklaması rapora eklenmedi.")
+
       _mmo_cizelge_ekle(
           "Yön Arttırımı",
           ["YÖN", "G", "GB", "B", "KB", "K", "KD", "D", "GD"],
