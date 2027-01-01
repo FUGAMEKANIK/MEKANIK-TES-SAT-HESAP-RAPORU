@@ -4455,6 +4455,52 @@ if _rapor_olustur_sidebar:
               if (_ii < len(_ivals) and bool(_ivals[_ii])) or (_ii == len(_imaddeler) - 1 and _ii >= len(_ivals)):
                   doc.add_paragraph(_imadde, style="List Bullet")
 
+          # Seçilen panel radyatör için mahal sıcaklığına bağlı doğrusal metre
+          # kapasitesi. Referans değerler 80/60 °C ve 20 °C mahal sıcaklığı
+          # bazındadır; diğer rejim ve sıcaklıklar üretici üstel bağıntısıyla
+          # dönüştürülür.
+          _rad_type = str(st.session_state.get("isitma_radyator_tipi_v1", "22 PKKP"))
+          _rad_height = int(st.session_state.get("isitma_radyator_yukseklik_v1", 600) or 600)
+          _rad_regime = str(st.session_state.get("isitma_rejim_v1", "80/60"))
+          _rad_match = re.search(r"(\d+)\s*/\s*(\d+)", _rad_regime)
+          _rad_ref = {
+              "10 P": (566.0, 1.2996), "11 PK": (916.0, 1.3084),
+              "21 PKP": (1270.0, 1.3201), "22 PKKP": (1716.0, 1.3195),
+              "33 PKKPKP": (2465.0, 1.3253),
+          }
+          _rad_base_by_height = {
+              300: {"10 P":311,"11 PK":498,"21 PKP":716,"22 PKKP":955,"33 PKKPKP":1403},
+              400: {"10 P":396,"11 PK":643,"21 PKP":914,"22 PKKP":1224,"33 PKKPKP":1778},
+              500: {"10 P":480,"11 PK":782,"21 PKP":1098,"22 PKKP":1477,"33 PKKPKP":2130},
+              600: {"10 P":566,"11 PK":916,"21 PKP":1270,"22 PKKP":1716,"33 PKKPKP":2465},
+              750: {"10 P":697,"11 PK":1106,"21 PKP":1505,"22 PKKP":2051,"33 PKKPKP":2935},
+              900: {"10 P":836,"11 PK":1286,"21 PKP":1719,"22 PKKP":2360,"33 PKKPKP":3374},
+          }
+          _rad_exp_by_type = {"10 P":1.2996,"11 PK":1.3084,"21 PKP":1.3201,"22 PKKP":1.3195,"33 PKKPKP":1.3253}
+          if _rad_match and _rad_type in _rad_exp_by_type and _rad_height in _rad_base_by_height:
+              _rad_flow, _rad_return = map(float, _rad_match.groups())
+              _rad_mean_delta = (_rad_flow + _rad_return) / 2.0 - 20.0
+              _rad_exp = _rad_exp_by_type[_rad_type]
+              _rad_base = _rad_base_by_height[_rad_height][_rad_type]
+              _rad_rows = []
+              for _room_t in (15, 18, 20, 22, 24):
+                  _dt = (_rad_flow + _rad_return) / 2.0 - float(_room_t)
+                  _cap = _rad_base * (_dt / 50.0) ** _rad_exp if _dt > 0 else 0.0
+                  _rad_rows.append((_room_t, round(_cap)))
+              _rad_table = doc.add_table(rows=1, cols=2)
+              _rad_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+              _rad_table.style = "Table Grid"
+              _rad_table.cell(0,0).text = "Mahal sıcaklığı (°C)"
+              _rad_table.cell(0,1).text = "1 m radyatör kapasitesi (W/m)"
+              for _room_t, _cap in _rad_rows:
+                  _cells = _rad_table.add_row().cells
+                  _cells[0].text = str(_room_t)
+                  _cells[1].text = f"{_cap:,}".replace(",", ".")
+              _rad_caption = doc.add_paragraph(
+                  f"Radyatör kapasite tablosu: {_rad_type}, {_rad_height} mm, {_rad_regime} °C rejimi.",
+              )
+              _rad_caption.paragraph_format.space_after = Pt(4)
+
           # K değeri tablosu: Genel Bina Bilgileri bölümünden yüklenen Excel'den
           # okunur ve 8.1 genel notlarının hemen altına eklenir.
           # Excel okuma hataları artık sessizce yutulmaz; dosya adı ve hata
