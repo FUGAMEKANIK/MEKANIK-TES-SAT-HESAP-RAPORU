@@ -5385,24 +5385,80 @@ if _rapor_olustur_sidebar:
       )
 
       # -----------------------------------------------------------------------
-      # 8.2 ISIL YÜKLER — şimdilik yalnızca başlıklar oluşturulur.
-      # Isıtma/soğutma altındaki yük kalemleri ve toplamlar sonraki adımda
-      # kullanıcının vereceği sıraya göre eklenecektir.
+      # 8.2 ISIL YÜKLER — tablo kullanılmadan, örnek rapor görünümünde.
       # -----------------------------------------------------------------------
       _r82_aktif = bool(st.session_state.get("rapor_bolum_8", True)) and bool(
           st.session_state.get("rapor_bolum_82", True)
       )
       _r821_aktif = bool(st.session_state.get("rapor_bolum_821", True))
       _r822_aktif = bool(st.session_state.get("rapor_bolum_822", True))
+
+      def _isil_satir(_ad, _w, _seviye=0, _kalin=False, _gri=False):
+          _p = doc.add_paragraph()
+          _p.paragraph_format.space_before = Pt(0)
+          _p.paragraph_format.space_after = Pt(1)
+          _p.paragraph_format.left_indent = Inches(0.25 + 0.38 * _seviye)
+          _p.paragraph_format.tab_stops.add_tab_stop(Inches(5.55))
+          _r = _p.add_run(str(_ad))
+          _r.bold = bool(_kalin)
+          _r.italic = (_seviye > 0 and not _kalin)
+          _p.add_run("\t: " + f"{float(_w):,.0f}".replace(",", ".") + " W")
+          if _kalin:
+              for _run in _p.runs:
+                  _run.bold = True
+          if _gri:
+              _ppr = _p._p.get_or_add_pPr()
+              _shd = OxmlElement("w:shd")
+              _shd.set(qn("w:fill"), "BFBFBF")
+              _ppr.append(_shd)
+          return _p
+
       if _r82_aktif and (_r821_aktif or _r822_aktif):
-          # 8.1 rapora alınmamışsa 8. ana başlığını burada oluştur.
           if not st.session_state.get("rapor_bolum_81", True):
               ana_baslik_ekle("8. ISITMA TESİSATI")
           _r82_baslik = doc.add_heading("8.2 ISIL YÜKLER", level=2)
           _r82_baslik.paragraph_format.keep_with_next = True
+
           if _r821_aktif:
-              _r821_baslik = doc.add_heading("8.2.1 ISITMA TESİSATI", level=3)
+              _r821_baslik = doc.add_heading("8.2.1 ISITMA YÜKLERİ", level=3)
               _r821_baslik.paragraph_format.keep_with_next = True
+              _devreler = []
+
+              # Sıhhi tesisat hesaplarından yalnızca seçilmiş sistemin yükünü aktar.
+              _boyler_tip = str(st.session_state.get("boyler_secili_tip_v57", "TEK SERPANTİNLİ BOYLER"))
+              _boyler_kw = float(st.session_state.get("boyler_q_kw_final_v63", 0) or 0)
+              _plaka_sonuc = st.session_state.get("plakali_esanjör_secim_sonucu_v75", {}) or {}
+              _plaka_kw = float(_plaka_sonuc.get("q_toplam_kcal_h", 0) or 0) * 0.001163
+              if _boyler_tip == "PLAKALI EŞANJÖR":
+                  if _plaka_kw > 0:
+                      _devreler.append(("KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ", [("KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ", _plaka_kw * 1000)], True))
+              elif _boyler_kw > 0:
+                  _devreler.append(("KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ", [("KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ", _boyler_kw * 1000)], True))
+
+              for _key, _baslik in [
+                  ("radyator", "RADYATÖR DEVRESİ"),
+                  ("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ"),
+                  ("klima_santrali", "KLİMA SANTRALİ DEVRESİ"),
+              ]:
+                  _zonlar = st.session_state.get(f"isil_yuk_zonlari_{_key}_v1", []) or []
+                  _aktif_zonlar = [(str(_z.get("ad", "")).strip(), float(_z.get("w", 0) or 0)) for _z in _zonlar
+                                   if str(_z.get("ad", "")).strip() and float(_z.get("w", 0) or 0) > 0]
+                  if _aktif_zonlar:
+                      _devreler.append((_baslik, _aktif_zonlar, False))
+
+              _genel_toplam = 0.0
+              for _devre_adi, _zonlar, _otomatik in _devreler:
+                  _devre_toplam = sum(_w for _, _w in _zonlar)
+                  if _devre_toplam <= 0:
+                      continue
+                  _isil_satir(_devre_adi, _devre_toplam, _kalin=False)
+                  for _zon_adi, _zon_w in _zonlar:
+                      _isil_satir(_zon_adi, _zon_w, _seviye=1)
+                  _isil_satir("Ana " + _devre_adi.lower() + " toplam ısıl yükü", _devre_toplam, _kalin=True, _gri=True)
+                  _genel_toplam += _devre_toplam
+              if _genel_toplam > 0:
+                  _isil_satir("Isıl Yük Genel Toplam", _genel_toplam, _kalin=True, _gri=True)
+
           if _r822_aktif:
               _r822_baslik = doc.add_heading("8.2.2 SOĞUTMA TESİSATI", level=3)
               _r822_baslik.paragraph_format.keep_with_next = True
