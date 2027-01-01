@@ -4919,6 +4919,43 @@ if _rapor_olustur_sidebar:
           except Exception as _iklim_err:
               st.warning(f"Mahal iç iklim tablosu rapora eklenemedi: {_iklim_err}")
 
+      # ENFİLTRASYON HESABI — K ve mahal iç iklim tablolarının altında gösterilir.
+      _enf_p = doc.add_paragraph(style="List Bullet")
+      _enf_p.paragraph_format.space_before = Pt(8)
+      _enf_p.paragraph_format.space_after = Pt(4)
+      _enf_p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+      _enf_run = _enf_p.add_run(
+          "Enfiltrasyon hesabı MMO 84 ve MMO 352/5 numaralı “Kalorifer Tesisatı Proje "
+          "Hazırlama Esasları” yayınları gereğince aşağıdaki gibi kabul edilmiştir."
+      )
+      _enf_run.font.name = "Times New Roman"
+      _enf_run.font.size = Pt(12)
+
+      _enf_formula = doc.add_paragraph()
+      _enf_formula.paragraph_format.left_indent = Cm(0.75)
+      _enf_formula.paragraph_format.space_before = Pt(0)
+      _enf_formula.paragraph_format.space_after = Pt(4)
+      _enf_formula_run = _enf_formula.add_run("Qs = Σ a . L . R . H . Δt . Ze")
+      _enf_formula_run.bold = True
+      _enf_formula_run.font.name = "Times New Roman"
+      _enf_formula_run.font.size = Pt(12)
+
+      _enf_definitions = [
+          "a : Hava sızıntısı katsayısı (m³ / mh) Çizelge 8.6 dan alınmıştır",
+          "L : Pencere veya kapının açılan kısımlarının metre olarak çevre uzunluğu (m)",
+          "R : Oda durum katsayısı (birimsiz) Çizelge 8.6.2 den alınmıştır.",
+          "H : Yapı durum katsayısı (kWh / m³°C) Çizelge 8.6.3 den bölge durumu rüzgarlı, yapı durumu serbest ve ayrık düzen olarak kabul edilmiştir.",
+      ]
+      for _enf_text in _enf_definitions:
+          _enf_line = doc.add_paragraph()
+          _enf_line.paragraph_format.left_indent = Cm(0.75)
+          _enf_line.paragraph_format.space_before = Pt(0)
+          _enf_line.paragraph_format.space_after = Pt(8)
+          _enf_line.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+          _enf_line_run = _enf_line.add_run(_enf_text)
+          _enf_line_run.font.name = "Times New Roman"
+          _enf_line_run.font.size = Pt(12)
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
