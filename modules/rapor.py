@@ -5164,7 +5164,15 @@ if _rapor_olustur_sidebar:
       # MMO Çizelge 3'e göre ısıtılmayan mahal sıcaklıkları:
       # İl için seçilmiş kış tasarım dış hava sıcaklığına en yakın çizelge sütunu kullanılır.
       import re as _re_mmo_c3
-      _mmo_c3_dis_hava_raw = str(iklim_veri.get("kis_kt", "-3")).replace(",", ".")
+      # Bazı rapor akışlarında iklim_veri yerel değişkeni tanımlı olmayabiliyor.
+      # Önce mevcut kapsamı, sonra session_state'i kontrol et; yoksa raporun
+      # tamamını durdurmak yerine güvenli varsayılanı kullan.
+      _mmo_c3_iklim_veri = globals().get("iklim_veri")
+      if not isinstance(_mmo_c3_iklim_veri, dict):
+          _mmo_c3_iklim_veri = st.session_state.get("iklim_veri", {})
+      if not isinstance(_mmo_c3_iklim_veri, dict):
+          _mmo_c3_iklim_veri = {}
+      _mmo_c3_dis_hava_raw = str(_mmo_c3_iklim_veri.get("kis_kt", "-3")).replace(",", ".")
       _mmo_c3_sayi = _re_mmo_c3.search(r"[-+]?\d+(?:\.\d+)?", _mmo_c3_dis_hava_raw)
       _mmo_c3_dis_hava = float(_mmo_c3_sayi.group()) if _mmo_c3_sayi else -3.0
       _mmo_c3_dis_hava_sutunlari = [3, 0, -3, -5, -9, -10, -12, -15, -18, -20, -21, -24, -25, -27]
