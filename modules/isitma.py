@@ -199,10 +199,9 @@ def _isil_yuk_zon_ekle(state_key, devre_key, devre_adi):
     st.session_state[state_key] = zonlar
 
 
-def _isil_yuk_zon_sil(state_key, zon_id):
-    """Zon silme callback'i."""
-    zonlar = st.session_state.get(state_key, [])
-    st.session_state[state_key] = [z for z in zonlar if str(z.get("id")) != str(zon_id)]
+def _isil_yuk_zon_sil_istek(state_key, zon_id):
+    """Silme isteğini kaydeder; zon listesi sonraki çizimde güvenle güncellenir."""
+    st.session_state[f"{state_key}_sil_istek"] = str(zon_id)
 
 
 def _isil_yuk_zon_editor(devre_key, devre_adi):
@@ -210,6 +209,15 @@ def _isil_yuk_zon_editor(devre_key, devre_adi):
     state_key = f"isil_yuk_zonlari_{devre_key}_v1"
     if state_key not in st.session_state:
         st.session_state[state_key] = []
+
+    # Silme callback'inden gelen isteği widget'lar çizilmeden önce uygula.
+    sil_istek_key = f"{state_key}_sil_istek"
+    silinecek_id = st.session_state.pop(sil_istek_key, None)
+    if silinecek_id is not None:
+        st.session_state[state_key] = [
+            z for z in st.session_state.get(state_key, [])
+            if str(z.get("id")) != str(silinecek_id)
+        ]
 
     st.markdown(f"**{devre_adi}**")
     zonlar = st.session_state[state_key]
@@ -236,7 +244,7 @@ def _isil_yuk_zon_editor(devre_key, devre_adi):
         with c3:
             st.button(
                 "Sil", key=f"{state_key}_sil_{zon_id}",
-                on_click=_isil_yuk_zon_sil, args=(state_key, zon_id)
+                on_click=_isil_yuk_zon_sil_istek, args=(state_key, zon_id)
             )
 
         # Widget değerlerini rapor üreticisinin kullandığı zon kayıtlarına aktar.
