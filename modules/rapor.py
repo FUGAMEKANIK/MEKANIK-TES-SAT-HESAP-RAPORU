@@ -5459,6 +5459,7 @@ if _rapor_olustur_sidebar:
                   ("radyator", "RADYATÖR DEVRESİ"),
                   ("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ"),
                   ("klima_santrali", "KLİMA SANTRALİ DEVRESİ"),
+                  ("havuz_plakali", "HAVUZ PLAKALI ISITMA DEVRESİ"),
               ]:
                   _zonlar = st.session_state.get(f"isil_yuk_zonlari_{_key}_v1", []) or []
                   _aktif_zonlar = [(str(_z.get("ad", "")).strip(), float(_z.get("w", 0) or 0)) for _z in _zonlar
