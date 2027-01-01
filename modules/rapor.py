@@ -5413,7 +5413,7 @@ if _rapor_olustur_sidebar:
           _r = _p.add_run(str(_ad))
           _r.bold = bool(_kalin)
           _r.italic = (_seviye > 0 and not _kalin)
-          _value_run = _p.add_run("\\t: " + f"{float(_w):,.0f}".replace(",", ".") + " W")
+          _value_run = _p.add_run("\t: " + f"{float(_w):,.0f}".replace(",", ".") + " W")
           _value_run.bold = bool(_kalin)
           if _gri:
               _ppr = _p._p.get_or_add_pPr()
