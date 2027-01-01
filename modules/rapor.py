@@ -4956,6 +4956,142 @@ if _rapor_olustur_sidebar:
           _enf_line_run.font.name = "Times New Roman"
           _enf_line_run.font.size = Pt(12)
 
+      # MMO 84 / MMO 352/5 — ENFİLTRASYON HESABI ÇİZELGELERİ
+      # Kaynak görsellerdeki değerler Word tablolarına aktarılır; her çizelge
+      # ayrı bir madde başlığı altında alt alta gösterilir.
+      def _mmo_cizelge_ekle(_baslik, _basliklar, _satirlar):
+          _madde = doc.add_paragraph(style="List Bullet")
+          _madde.paragraph_format.space_before = Pt(5)
+          _madde.paragraph_format.space_after = Pt(2)
+          _madde.paragraph_format.keep_with_next = True
+          _mr = _madde.add_run(_baslik)
+          _mr.bold = True
+          _mr.font.name = "Times New Roman"
+          _mr.font.size = Pt(11)
+
+          _tbl = doc.add_table(rows=1, cols=len(_basliklar))
+          _tbl.style = "Table Grid"
+          _tbl.autofit = True
+          for _j, _baslik_metni in enumerate(_basliklar):
+              _tbl.rows[0].cells[_j].text = str(_baslik_metni)
+          for _satir in _satirlar:
+              _cc = _tbl.add_row().cells
+              for _j, _deger in enumerate(_satir):
+                  _cc[_j].text = str(_deger)
+          for _ri, _tr in enumerate(_tbl.rows):
+              for _cell in _tr.cells:
+                  _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                  for _par in _cell.paragraphs:
+                      _par.paragraph_format.space_before = Pt(0)
+                      _par.paragraph_format.space_after = Pt(0)
+                      _par.paragraph_format.line_spacing = 1.0
+                      for _run in _par.runs:
+                          _run.font.name = "Times New Roman"
+                          _run.font.size = Pt(9)
+                          if _ri == 0:
+                              _run.bold = True
+                  if _ri == 0:
+                      _tcPr = _cell._tc.get_or_add_tcPr()
+                      _shd = OxmlElement("w:shd")
+                      _shd.set(qn("w:fill"), "D9D9D9")
+                      _tcPr.append(_shd)
+          _bos = doc.add_paragraph()
+          _bos.paragraph_format.space_after = Pt(1)
+          _bos.paragraph_format.space_before = Pt(0)
+
+      _mmo_cizelge_ekle(
+          "Ze : Katsayı (birimsiz)",
+          ["Katsayı Tanımı", "Ze"],
+          [
+              ["Her iki dış duvarında pencere olan odalar için", "1,2"],
+              ["Diğer odalar için", "1"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Çizelge 8.6. Pencere ve Kapı Çerçevesinin Hava Sızdırma Katsayısı (a)",
+          ["Malzeme", "Pencere ve kapı şekli", "a"],
+          [
+              ["Plastik çerçeve", "Tek veya çift camlı pencere", "2,0"],
+              ["Plastik çerçeve", "Tek pencere", "1,5"],
+              ["Çelik veya metal çerçeve", "Çift camlı pencere", "1,5"],
+              ["Çelik veya metal çerçeve", "Çift pencere", "1,5"],
+              ["İç kapılar", "Eşiksiz kapılar", "40,0"],
+              ["İç kapılar", "Eşikli kapılar", "15,0"],
+              ["Dış kapılar aynen pencere gibi", "", ""],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Çizelge 8.6.1. Pencere ve Kapı Yüksekliğine Göre Ω Katsayısı",
+          ["Yapının şekli", "Pencere veya kapının yüksekliği - h (m)", "Ω = L / F"],
+          [
+              ["Muhtelif çok kanatlı pencereler", "0,5", "7,2"],
+              ["Muhtelif çok kanatlı pencereler", "0,63", "6,2"],
+              ["Muhtelif çok kanatlı pencereler", "0,75", "5,3"],
+              ["Muhtelif çok kanatlı pencereler", "0,88", "4,9"],
+              ["Muhtelif çok kanatlı pencereler", "1", "4,5"],
+              ["Muhtelif çok kanatlı pencereler", "1,25", "4,1"],
+              ["Muhtelif çok kanatlı pencereler", "1,5", "3,7"],
+              ["Muhtelif çok kanatlı pencereler", "2", "3,3"],
+              ["Muhtelif çok kanatlı pencereler", "2,5", "3"],
+              ["İki kanatlı kapı", "2,5", "3,3"],
+              ["Tek kanatlı kapı", "2,1", "2,6"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Çizelge 8.6.2. R Katsayısı Seçimi",
+          ["Pencere cinsi", "İç kapı", "FA / FT alan oranı", "R"],
+          [
+              ["Tahta veya plastik pencere", "Aralıklı", "FA < 3", "0,9"],
+              ["Tahta veya plastik pencere", "Aralıksız", "FT < 1,5", "0,9"],
+              ["Çelik veya metal pencere", "Aralıklı", "FA < 6", "0,9"],
+              ["Çelik veya metal pencere", "Aralıklı", "FT < 2,5", "0,9"],
+              ["Tahta veya plastik pencere", "Aralıklı", "3 ile 9", "0,7"],
+              ["Tahta veya plastik pencere", "Aralıklı", "1,5 ile 3", "0,7"],
+              ["Çelik veya metal pencere", "Aralıklı", "6 ile 20", "0,7"],
+              ["Çelik veya metal pencere", "Aralıklı", "2,5 ile 6", "0,7"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Çizelge 8.6.3. H Katsayısı",
+          ["Bölgenin durumu", "Yapının durumu", "Bitişik düzen (kWh / m³°C)", "Ayrık düzen (kWh / m³°C)"],
+          [
+              ["Normal bölge", "Korunaklı", "0,279 × 10⁻³", "0,396 × 10⁻³"],
+              ["Normal bölge", "Serbest", "0,477 × 10⁻³", "0,675 × 10⁻³"],
+              ["Normal bölge", "Çok serbest", "0,700 × 10⁻³", "0,977 × 10⁻³"],
+              ["Rüzgârlı bölge", "Korunaklı", "0,477 × 10⁻³", "0,675 × 10⁻³"],
+              ["Rüzgârlı bölge", "Serbest", "0,700 × 10⁻³", "0,977 × 10⁻³"],
+              ["Rüzgârlı bölge", "Çok serbest", "0,950 × 10⁻³", "1,314 × 10⁻³"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Çizelge 8.6.4. Yüksekliğe Göre (H) İçin Katsayı, E",
+          ["Y (m)", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100"],
+          [["E", "1", "1,2", "1,4", "1,5", "1,6", "1,7", "1,9", "2", "2", "2", "2,1", "2,2", "2,3", "2,4", "2,4", "2,5", "2,6", "2,7", "2,7", "2,8"]],
+      )
+      _mmo_cizelge_ekle(
+          "Birleştirilmiş Arttırım Katsayısı",
+          ["İşletme türü", "Açıklama"],
+          [
+              ["I", "Tesisat sürekli çalıştırılır ve yalnız geceleri ateş azaltılır."],
+              ["II", "Ateş her gün 10 saat tamamen söndürülür."],
+              ["III", "Ateş her gün 14 saat veya daha uzun süre tamamen söndürülür."],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Çizelge 8.3. İşletme Türü ve ZD Arttırımı",
+          ["İşletme türü", "ZD = 0,1–0,29", "ZD = 0,30–0,69", "ZD = 0,70–1,49", "ZD = 1,5"],
+          [
+              ["I", "7", "7", "7", "7"],
+              ["II", "20", "15", "15", "15"],
+              ["III", "30", "25", "20", "15"],
+          ],
+      )
+      _mmo_cizelge_ekle(
+          "Yön Arttırımı",
+          ["YÖN", "G", "GB", "B", "KB", "K", "KD", "D", "GD"],
+          [["Zam arttırımı (%)", "-5", "-5", "0", "5", "5", "5", "0", "-5"]],
+      )
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
