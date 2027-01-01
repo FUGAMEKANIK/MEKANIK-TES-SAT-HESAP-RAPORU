@@ -5440,6 +5440,11 @@ if _rapor_olustur_sidebar:
               _boyler_kw = float(st.session_state.get("boyler_q_kw_final_v63", 0) or 0)
               if _boyler_kw <= 0:
                   _boyler_kw = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0) * 0.001163
+              if st.session_state.get("isil_yuk_boyler_manuel_aktif_v1", False):
+                  _boyler_kw = max(
+                      0.0,
+                      float(st.session_state.get("isil_yuk_boyler_manuel_w_v1", 0) or 0) / 1000.0
+                  )
               _plaka_sonuc = st.session_state.get("plakali_esanjör_secim_sonucu_v75", {}) or {}
               _plaka_kcal_h = float(_plaka_sonuc.get("q_toplam_kcal_h", 0) or 0)
               if _plaka_kcal_h <= 0:
