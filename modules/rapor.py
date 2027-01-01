@@ -506,7 +506,7 @@ if _rapor_olustur_sidebar:
                           for _run in _par.runs:
                               _run.font.name = "Times New Roman"
                               _run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Times New Roman")
-                              _run.font.size = Pt(9)
+                              _run.font.size = Pt(12)
                   _row.height = Pt(12)
 
               _pr = _tab._tbl.tblPr
@@ -4967,7 +4967,7 @@ if _rapor_olustur_sidebar:
           _mr = _madde.add_run(_baslik)
           _mr.bold = True
           _mr.font.name = "Times New Roman"
-          _mr.font.size = Pt(11)
+          _mr.font.size = Pt(12)
 
           _tbl = doc.add_table(rows=1, cols=len(_basliklar))
           _tbl.style = "Table Grid"
@@ -4987,7 +4987,7 @@ if _rapor_olustur_sidebar:
                       _par.paragraph_format.line_spacing = 1.0
                       for _run in _par.runs:
                           _run.font.name = "Times New Roman"
-                          _run.font.size = Pt(9)
+                          _run.font.size = Pt(12)
                           if _ri == 0:
                               _run.bold = True
                   if _ri == 0:
@@ -5077,48 +5077,26 @@ if _rapor_olustur_sidebar:
               ["III", "Ateş her gün 14 saat veya daha uzun süre tamamen söndürülür."],
           ],
       )
-      # İşletme rejimini projeye yüklenen ısı kaybı / ısı kazancı / K değeri
-      # Excel dosyalarının tüm sayfalarında ara. Sabit bir rejim varsayma.
-      def _mmo_isletme_rejimi_bul():
-          import io as _mmo_io
-          import re as _mmo_re
-          _adaylar = []
-          _anahtarlar = ("_mahal_excel_bytes_v1", "_isi_kazanci_excel_bytes_v1", "_k_degeri_excel_bytes_v1")
-          for _key in _anahtarlar:
-              _raw = st.session_state.get(_key)
-              if not _raw:
-                  continue
-              try:
-                  _fname_key = {
-                      "_mahal_excel_bytes_v1": "_mahal_excel_adi_v1",
-                      "_isi_kazanci_excel_bytes_v1": "_isi_kazanci_excel_adi_v1",
-                      "_k_degeri_excel_bytes_v1": "_k_degeri_excel_adi_v1",
-                  }.get(_key, "")
-                  _fname = str(st.session_state.get(_fname_key, "") or "").lower()
-                  _engine = "xlrd" if _fname.endswith(".xls") else "openpyxl"
-                  _sheets = pd.read_excel(_mmo_io.BytesIO(_raw), sheet_name=None, header=None, dtype=str, engine=_engine)
-                  for _sheet in _sheets.values():
-                      for _row in _sheet.fillna("").astype(str).values.tolist():
-                          _line = " ".join(_row)
-                          _norm = _line.upper().replace("İ", "I").replace("Ş", "S").replace("Ü", "U")
-                          if "ISLETME" in _norm or "ATES" in _norm or "REJIM" in _norm:
-                              _adaylar.append(_line)
-              except Exception:
-                  continue
-          _all = " ".join(_adaylar).upper().replace("İ", "I").replace("Ş", "S").replace("Ü", "U")
-          # Açıkça belirtilen işletme numarasını bul; açıklama cümlesi içindeki
-          # I / II / III ifadeleri tek başına yeterli sayılmaz.
-          _patterns = [
-              ("III", r"(?:ISLETME|REJIM|TUR(?:U)?)\s*[:=\-]?\s*(?:III|3)\b|\b(?:III)\.?\s*ISLETME"),
-              ("II", r"(?:ISLETME|REJIM|TUR(?:U)?)\s*[:=\-]?\s*(?:II|2)\b|\bII\.?\s*ISLETME"),
-              ("I", r"(?:ISLETME|REJIM|TUR(?:U)?)\s*[:=\-]?\s*(?:I|1)\b|\bI\.?\s*ISLETME"),
-          ]
-          for _regime, _pat in _patterns:
-              if _mmo_re.search(_pat, _all):
-                  return _regime
-          return None
+      # İşletme rejimi, kullanıcının belirttiği şekilde Isı Kaybı Excel'inin
+      # I sütunu / 15. satırından (0-tabanlı index [14, 0]) okunur.
+      import io as _mmo_io
+      import re as _mmo_re
+      _mmo_secili_isletme = None
+      _mmo_raw = st.session_state.get("_mahal_excel_bytes_v1")
+      _mmo_fname = str(st.session_state.get("_mahal_excel_adi_v1", "") or "").lower()
+      if _mmo_raw:
+          try:
+              _mmo_engine = "xlrd" if _mmo_fname.endswith(".xls") and not _mmo_fname.endswith(".xlsx") else "openpyxl"
+              _mmo_df = pd.read_excel(_mmo_io.BytesIO(bytes(_mmo_raw)), sheet_name=0, header=None, dtype=str, engine=_mmo_engine)
+              _mmo_hucre = str(_mmo_df.iloc[14, 0] if _mmo_df.shape[0] > 14 and _mmo_df.shape[1] > 0 else "").upper()
+              _mmo_hucre = _mmo_hucre.replace("İ", "I").replace("Ş", "S").replace("Ü", "U")
+              _mmo_match = _mmo_re.search(r"(?<![A-Z])(?:III|II|I)(?![A-Z])", _mmo_hucre)
+              if _mmo_match:
+                  _mmo_secili_isletme = _mmo_match.group(0)
+          except Exception as _mmo_err:
+              st.warning(f"Isı Kaybı Excel dosyasının I15 hücresi okunamadı: {_mmo_err}")
 
-      _mmo_secili_isletme = _mmo_isletme_rejimi_bul()
+      # Çizelge 8.3'teki II. işletme için raporda kullanılan ZD değeri 15'tir.
       _mmo_zd = {"I": "7", "II": "15", "III": "25"}.get(_mmo_secili_isletme)
       if _mmo_secili_isletme and _mmo_zd:
           _mmo_not = doc.add_paragraph()
@@ -5126,14 +5104,27 @@ if _rapor_olustur_sidebar:
           _mmo_not.paragraph_format.space_before = Pt(2)
           _mmo_not.paragraph_format.space_after = Pt(6)
           _mmo_not.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-          _mmo_run = _mmo_not.add_run(
-              f"Yapı için {_mmo_secili_isletme}. İşletme rejimi seçilecektir ve Çizelge 8.3'ten ZD={_mmo_zd} kabul edilmiştir."
-          )
+          _mmo_run = _mmo_not.add_run("Yapı için ")
+          _mmo_run.font.name = "Times New Roman"
+          _mmo_run.font.size = Pt(12)
+          _mmo_em = _mmo_not.add_run(f"{_mmo_secili_isletme}. İşletme")
+          _mmo_em.bold = True
+          _mmo_em.underline = True
+          _mmo_em.font.name = "Times New Roman"
+          _mmo_em.font.size = Pt(12)
+          _mmo_run = _mmo_not.add_run(" rejimi seçilecektir ve Çizelge 8.3 den ")
+          _mmo_run.font.name = "Times New Roman"
+          _mmo_run.font.size = Pt(12)
+          _mmo_em = _mmo_not.add_run(f"ZD={_mmo_zd}")
+          _mmo_em.bold = True
+          _mmo_em.underline = True
+          _mmo_em.font.name = "Times New Roman"
+          _mmo_em.font.size = Pt(12)
+          _mmo_run = _mmo_not.add_run(" kabul edilmiştir.")
           _mmo_run.font.name = "Times New Roman"
           _mmo_run.font.size = Pt(12)
       else:
-          st.warning("İşletme rejimi yüklenen Excel dosyalarında açık bir I / II / III seçimi olarak bulunamadı. Yanlış değer yazmamak için işletme rejimi açıklaması rapora eklenmedi.")
-
+          st.warning("Isı Kaybı Excel dosyasının I15 hücresinde I / II / III işletme rejimi bulunamadı; rejim notu rapora eklenmedi.")
 
       _mmo_cizelge_ekle(
           "Çizelge 8.3. İşletme Türü ve ZD Arttırımı",
