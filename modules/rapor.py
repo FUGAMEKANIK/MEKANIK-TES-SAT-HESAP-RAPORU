@@ -5466,6 +5466,22 @@ if _rapor_olustur_sidebar:
                   if _aktif_zonlar:
                       _devreler.append((_baslik, _aktif_zonlar, False))
 
+              # Kullanıcının oluşturduğu isteğe bağlı özel devre başlıkları.
+              _ozel_basliklar = st.session_state.get("isil_yuk_ozel_basliklar_v1", []) or []
+              for _oi, _ozel in enumerate(_ozel_basliklar):
+                  _ozel_adi = str(_ozel.get("ad", "")).strip()
+                  if not _ozel_adi:
+                      continue
+                  _ozel_key = f"ozel_{_ozel.get('id', _oi)}"
+                  _ozel_zonlar = st.session_state.get(f"isil_yuk_zonlari_{_ozel_key}_v1", []) or []
+                  _ozel_aktif_zonlar = [
+                      (str(_z.get("ad", "")).strip(), float(_z.get("w", 0) or 0))
+                      for _z in _ozel_zonlar
+                      if str(_z.get("ad", "")).strip() and float(_z.get("w", 0) or 0) > 0
+                  ]
+                  if _ozel_aktif_zonlar:
+                      _devreler.append((_ozel_adi.upper(), _ozel_aktif_zonlar, False))
+
               _genel_toplam = 0.0
               for _devre_adi, _zonlar, _otomatik in _devreler:
                   _devre_toplam = sum(_w for _, _w in _zonlar)
