@@ -56,6 +56,19 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
     with _r2:
         st.selectbox("Güneş enerjisi sıcaklık rejimi (°C)", ["60/50", "60/40", "50/40", "80/60"], index=["60/50", "60/40", "50/40", "80/60"].index(st.session_state.get("isitma_gunes_rejim_v1", "60/50")), key="isitma_gunes_rejim_v1")
 
+    # Radyatör tipi ve yüksekliği proje bazında saklanır. Başlangıçta
+    # Mahall Listesi'nden aktarım varsa bu değerler kullanılabilir; yoksa
+    # güvenli varsayılan 22 PKKP / 600 mm'dir.
+    st.markdown("**Radyatör kapasite hesabı**")
+    _rad_c1, _rad_c2 = st.columns(2)
+    _rad_tipler = ["10 P", "11 PK", "21 PKP", "22 PKKP", "33 PKKPKP"]
+    _rad_yukseklikler = [300, 400, 500, 600, 750, 900]
+    with _rad_c1:
+        st.selectbox("Radyatör tipi", _rad_tipler, index=_rad_tipler.index(st.session_state.get("isitma_radyator_tipi_v1", "22 PKKP")) if st.session_state.get("isitma_radyator_tipi_v1", "22 PKKP") in _rad_tipler else 3, key="isitma_radyator_tipi_v1")
+    with _rad_c2:
+        st.selectbox("Radyatör yüksekliği (mm)", _rad_yukseklikler, index=_rad_yukseklikler.index(st.session_state.get("isitma_radyator_yukseklik_v1", 600)) if st.session_state.get("isitma_radyator_yukseklik_v1", 600) in _rad_yukseklikler else 3, key="isitma_radyator_yukseklik_v1")
+    st.caption("Kapasite tablosu, seçilen radyatör tipi, yüksekliği ve ısıtma rejimine göre raporda otomatik hesaplanır.")
+
     st.text_input("Isıtma sıcak suyunun hazırlandığı bölüm / mahal adı", key="isitma_hazirlandigi_yer_v1", placeholder="Örn. Kazan Dairesi - B1 Kat")
     st.multiselect("Isı merkezi / cihazların bulunduğu hacim", ["Isı merkezi", "Teknik hacim", "Kazan dairesi"], default=st.session_state.get("isitma_kaynak_hacim_v1", ["Kazan dairesi"]), key="isitma_kaynak_hacim_v1")
     st.multiselect("Kazan tipi", ["Yer tipi premix brülörlü gaz yakıtlı yoğuşmalı", "Duvar tipi premix brülörlü gaz yakıtlı yoğuşmalı", "Gaz yakıtlı yer tipi üç geçişli skoç tip", "Sıvı yakıtlı yer tipi üç geçişli skoç tip", "Katı yakıtlı yer tipi üç geçişli skoç tip"], default=st.session_state.get("isitma_kazan_tipleri_v1", ["Yer tipi premix brülörlü gaz yakıtlı yoğuşmalı"]), key="isitma_kazan_tipleri_v1")
