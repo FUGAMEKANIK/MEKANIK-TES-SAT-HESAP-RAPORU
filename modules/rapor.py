@@ -4456,50 +4456,116 @@ if _rapor_olustur_sidebar:
                   doc.add_paragraph(_imadde, style="List Bullet")
 
           # Seçilen panel radyatör için mahal sıcaklığına bağlı doğrusal metre
-          # kapasitesi. Referans değerler 80/60 °C ve 20 °C mahal sıcaklığı
-          # bazındadır; diğer rejim ve sıcaklıklar üretici üstel bağıntısıyla
-          # dönüştürülür.
+          # kapasitesi. Referans değerleri tip ve yüksekliğe özel üstel katsayıyla hesaplanır.
           _rad_type = str(st.session_state.get("isitma_radyator_tipi_v1", "22 PKKP"))
           _rad_height = int(st.session_state.get("isitma_radyator_yukseklik_v1", 600) or 600)
           _rad_regime = str(st.session_state.get("isitma_rejim_v1", "80/60"))
           _rad_match = re.search(r"(\d+)\s*/\s*(\d+)", _rad_regime)
-          _rad_ref = {
-              "10 P": (566.0, 1.2996), "11 PK": (916.0, 1.3084),
-              "21 PKP": (1270.0, 1.3201), "22 PKKP": (1716.0, 1.3195),
-              "33 PKKPKP": (2465.0, 1.3253),
+          _rad_reference = {
+              "10 P": {300:(311.0,1.2733),400:(396.0,1.2821),500:(480.0,1.2909),600:(566.0,1.2996),750:(697.0,1.3128),900:(836.0,1.3260)},
+              "11 PK": {300:(498.0,1.3185),400:(643.0,1.3151),500:(782.0,1.3118),600:(916.0,1.3084),750:(1106.0,1.3034),900:(1286.0,1.2984)},
+              "21 PKP": {300:(716.0,1.3397),400:(914.0,1.3332),500:(1098.0,1.3267),600:(1270.0,1.3201),750:(1505.0,1.3103),900:(1719.0,1.3005)},
+              "22 PKKP": {300:(955.0,1.3338),400:(1224.0,1.3290),500:(1477.0,1.3243),600:(1716.0,1.3195),750:(2051.0,1.3123),900:(2360.0,1.3052)},
+              "33 PKKPKP": {300:(1403.0,1.3350),400:(1778.0,1.3317),500:(2130.0,1.3285),600:(2465.0,1.3253),750:(2935.0,1.3205),900:(3374.0,1.3157)},
           }
-          _rad_base_by_height = {
-              300: {"10 P":311,"11 PK":498,"21 PKP":716,"22 PKKP":955,"33 PKKPKP":1403},
-              400: {"10 P":396,"11 PK":643,"21 PKP":914,"22 PKKP":1224,"33 PKKPKP":1778},
-              500: {"10 P":480,"11 PK":782,"21 PKP":1098,"22 PKKP":1477,"33 PKKPKP":2130},
-              600: {"10 P":566,"11 PK":916,"21 PKP":1270,"22 PKKP":1716,"33 PKKPKP":2465},
-              750: {"10 P":697,"11 PK":1106,"21 PKP":1505,"22 PKKP":2051,"33 PKKPKP":2935},
-              900: {"10 P":836,"11 PK":1286,"21 PKP":1719,"22 PKKP":2360,"33 PKKPKP":3374},
-          }
-          _rad_exp_by_type = {"10 P":1.2996,"11 PK":1.3084,"21 PKP":1.3201,"22 PKKP":1.3195,"33 PKKPKP":1.3253}
-          if _rad_match and _rad_type in _rad_exp_by_type and _rad_height in _rad_base_by_height:
+          _rad_ref = _rad_reference.get(_rad_type, {}).get(_rad_height)
+          if _rad_match and _rad_ref:
               _rad_flow, _rad_return = map(float, _rad_match.groups())
-              _rad_mean_delta = (_rad_flow + _rad_return) / 2.0 - 20.0
-              _rad_exp = _rad_exp_by_type[_rad_type]
-              _rad_base = _rad_base_by_height[_rad_height][_rad_type]
+              _rad_base, _rad_exp = _rad_ref
               _rad_rows = []
               for _room_t in (15, 18, 20, 22, 24):
                   _dt = (_rad_flow + _rad_return) / 2.0 - float(_room_t)
                   _cap = _rad_base * (_dt / 50.0) ** _rad_exp if _dt > 0 else 0.0
                   _rad_rows.append((_room_t, round(_cap)))
-              _rad_table = doc.add_table(rows=1, cols=2)
+
+              # Referans görselindeki düzen: önce açıklama maddesi, ardından
+              # iki sütunlu ve üst başlığı birleştirilmiş tablo.
+              _rad_note = doc.add_paragraph(style="List Bullet")
+              _rad_note.add_run("Proje kapsamında kullanılan radyatör verimleri aşağıdaki gibidir.")
+              for _run in _rad_note.runs:
+                  _run.font.name = "Times New Roman"
+                  _run.font.size = Pt(12)
+
+              _rad_table = doc.add_table(rows=2, cols=2)
               _rad_table.alignment = WD_TABLE_ALIGNMENT.CENTER
-              _rad_table.style = "Table Grid"
-              _rad_table.cell(0,0).text = "Mahal sıcaklığı (°C)"
-              _rad_table.cell(0,1).text = "1 m radyatör kapasitesi (W/m)"
+              _rad_table.autofit = False
+              _rad_table.columns[0].width = Inches(2.65)
+              _rad_table.columns[1].width = Inches(2.65)
+              _rad_title_cell = _rad_table.rows[0].cells[0].merge(_rad_table.rows[0].cells[1])
+              _rad_title_cell.text = f"{_rad_type} {_rad_height} RADYATÖR VERİMLERİ"
+              _rad_headers = ["Mahal sıcaklığı", "1 m (W)"]
+
+              def _rad_shading(_cell, _fill="D8D8D8"):
+                  _tcPr = _cell._tc.get_or_add_tcPr()
+                  _shd = _tcPr.find(qn("w:shd"))
+                  if _shd is None:
+                      _shd = OxmlElement("w:shd")
+                      _tcPr.append(_shd)
+                  _shd.set(qn("w:fill"), _fill)
+                  _shd.set(qn("w:val"), "clear")
+
+              def _rad_borders(_cell):
+                  _tcPr = _cell._tc.get_or_add_tcPr()
+                  _borders = _tcPr.first_child_found_in("w:tcBorders")
+                  if _borders is None:
+                      _borders = OxmlElement("w:tcBorders")
+                      _tcPr.append(_borders)
+                  for _edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+                      _tag = "w:" + _edge
+                      _el = _borders.find(qn(_tag))
+                      if _el is None:
+                          _el = OxmlElement(_tag)
+                          _borders.append(_el)
+                      _el.set(qn("w:val"), "single")
+                      _el.set(qn("w:sz"), "12")
+                      _el.set(qn("w:space"), "0")
+                      _el.set(qn("w:color"), "000000")
+
+              _rad_title_cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+              _rad_borders(_rad_title_cell)
+              for _para in _rad_title_cell.paragraphs:
+                  _para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                  _para.paragraph_format.space_before = Pt(8)
+                  _para.paragraph_format.space_after = Pt(8)
+                  for _run in _para.runs:
+                      _run.font.name = "Times New Roman"
+                      _run.font.size = Pt(14)
+              for _ci, _heading in enumerate(_rad_headers):
+                  _cell = _rad_table.rows[1].cells[_ci]
+                  _cell.text = _heading
+                  _cell.width = Inches(2.65)
+                  _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                  _rad_borders(_cell)
+                  for _para in _cell.paragraphs:
+                      _para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                      _para.paragraph_format.space_before = Pt(3)
+                      _para.paragraph_format.space_after = Pt(3)
+                      for _run in _para.runs:
+                          _run.bold = True
+                          _run.font.name = "Times New Roman"
+                          _run.font.size = Pt(12)
+
+              _rad_trpr = _rad_table.rows[1]._tr.get_or_add_trPr()
+              _rad_repeat = OxmlElement("w:tblHeader")
+              _rad_repeat.set(qn("w:val"), "true")
+              _rad_trpr.append(_rad_repeat)
               for _room_t, _cap in _rad_rows:
                   _cells = _rad_table.add_row().cells
-                  _cells[0].text = str(_room_t)
+                  _cells[0].text = f"{_room_t}"
                   _cells[1].text = f"{_cap:,}".replace(",", ".")
-              _rad_caption = doc.add_paragraph(
-                  f"Radyatör kapasite tablosu: {_rad_type}, {_rad_height} mm, {_rad_regime} °C rejimi.",
-              )
-              _rad_caption.paragraph_format.space_after = Pt(4)
+                  for _ci, _cell in enumerate(_cells):
+                      _cell.width = Inches(2.65)
+                      _cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                      _rad_borders(_cell)
+                      for _para in _cell.paragraphs:
+                          _para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                          _para.paragraph_format.space_before = Pt(2)
+                          _para.paragraph_format.space_after = Pt(2)
+                          for _run in _para.runs:
+                              _run.font.name = "Times New Roman"
+                              _run.font.size = Pt(14)
+
+              _rad_table.rows[0].height = Inches(0.62)
 
           # K değeri tablosu: Genel Bina Bilgileri bölümünden yüklenen Excel'den
           # okunur ve 8.1 genel notlarının hemen altına eklenir.
