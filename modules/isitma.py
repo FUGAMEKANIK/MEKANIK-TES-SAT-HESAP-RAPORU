@@ -253,10 +253,22 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
     with st.expander("8.2.1 ISITMA YÜKLERİ", expanded=False):
         st.subheader("8.2.1 ISITMA YÜKLERİ")
         st.caption("Boyler ve plakalı eşanjör yükleri sıhhi tesisattan otomatik alınır. Diğer devrelerin zonlarını aşağıdan ekleyebilirsiniz.")
-        st.markdown("**KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ**")
-        st.caption("Sıhhi tesisat bölümündeki nihai boyler ısı yükü otomatik aktarılır.")
-        st.markdown("**KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ**")
-        st.caption("Sıhhi tesisat bölümünde plakalı eşanjör seçilmiş ve yük oluşmuşsa otomatik aktarılır.")
+        _boyler_tip_82 = str(st.session_state.get("boyler_secili_tip_v57", "TEK SERPANTİNLİ BOYLER") or "").strip().upper()
+        _boyler_kw_82 = float(st.session_state.get("boyler_q_kw_final_v63", 0) or 0)
+        if _boyler_kw_82 <= 0:
+            _boyler_kw_82 = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0) * 0.001163
+        _plaka_sonuc_82 = st.session_state.get("plakali_esanjör_secim_sonucu_v75", {}) or {}
+        _plaka_kcal_82 = float(_plaka_sonuc_82.get("q_toplam_kcal_h", 0) or 0)
+        if _plaka_kcal_82 <= 0:
+            _plaka_kcal_82 = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0)
+        _plaka_kw_82 = _plaka_kcal_82 * 0.001163
+        if "PLAKALI" in _boyler_tip_82 or "EŞANJÖR" in _boyler_tip_82 or "ESANJÖR" in _boyler_tip_82:
+            if _plaka_kw_82 > 0:
+                st.markdown("**KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ**")
+                st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_plaka_kw_82 * 1000:,.0f} W".replace(",", "."))
+        elif _boyler_kw_82 > 0:
+            st.markdown("**KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ**")
+            st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_boyler_kw_82 * 1000:,.0f} W".replace(",", "."))
         _isil_yuk_zon_editor("radyator", "RADYATÖR ISITMA DEVRESİ")
         _isil_yuk_zon_editor("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ")
         _isil_yuk_zon_editor("klima_santrali", "KLİMA SANTRALİ DEVRESİ")
