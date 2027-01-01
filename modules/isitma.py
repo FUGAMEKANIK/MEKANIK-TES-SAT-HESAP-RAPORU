@@ -232,7 +232,8 @@ def _isil_yuk_zon_editor(devre_key, devre_adi):
                 key=w_key, label_visibility="collapsed", format="%.0f"
             )
         with c3:
-            if st.button("Sil", key=f"{state_key}_sil_{zon_id}"):
+            # Özel key kaldırıldı; eski oturum anahtarlarıyla çakışma önlenir.
+            if st.button(f"Sil {i+1}"):
                 silinecek_id = zon_id
 
         # Widget değerlerini zon kaydına aktar.
