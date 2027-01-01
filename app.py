@@ -1254,9 +1254,11 @@ with st.sidebar.expander("💾 PROJE YÖNETİMİ", expanded=True):
         use_container_width=True,
         help="Hesap raporunu seçtiğiniz çıktı formatında hazırlar.",
     ):
-        # Rapor aynı Streamlit çalıştırmasında aşağıdaki rapor bloğunda
-        # oluşturulur. Burada rerun yapılmaz; böylece rapor isteği kaybolmaz.
+        # Önce tüm widget değerleri ve on_change hesaplamaları ana uygulama
+        # akışında yeniden işlensin. İstek session_state'te korunur; kontrollü
+        # rerun sonrasında rapor.py güncel değerlerle raporu tek tıklamada üretir.
         st.session_state["_rapor_olustur_istegi_v134"] = True
+        st.rerun()
 
     if st.session_state.get("_rapor_hazir_docx_v134"):
         _rapor_docx_veri = st.session_state["_rapor_hazir_docx_v134"]
