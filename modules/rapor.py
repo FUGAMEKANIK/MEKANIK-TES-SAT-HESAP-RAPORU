@@ -5077,15 +5077,6 @@ if _rapor_olustur_sidebar:
               ["III", "Ateş her gün 14 saat veya daha uzun süre tamamen söndürülür."],
           ],
       )
-      _mmo_cizelge_ekle(
-          "Çizelge 8.3. İşletme Türü ve ZD Arttırımı",
-          ["İşletme türü", "ZD = 0,1–0,29", "ZD = 0,30–0,69", "ZD = 0,70–1,49", "ZD = 1,5"],
-          [
-              ["I", "7", "7", "7", "7"],
-              ["II", "20", "15", "15", "15"],
-              ["III", "30", "25", "20", "15"],
-          ],
-      )
       # İşletme rejimini projeye yüklenen ısı kaybı / ısı kazancı / K değeri
       # Excel dosyalarının tüm sayfalarında ara. Sabit bir rejim varsayma.
       def _mmo_isletme_rejimi_bul():
@@ -5143,6 +5134,16 @@ if _rapor_olustur_sidebar:
       else:
           st.warning("İşletme rejimi yüklenen Excel dosyalarında açık bir I / II / III seçimi olarak bulunamadı. Yanlış değer yazmamak için işletme rejimi açıklaması rapora eklenmedi.")
 
+
+      _mmo_cizelge_ekle(
+          "Çizelge 8.3. İşletme Türü ve ZD Arttırımı",
+          ["İşletme türü", "ZD = 0,1–0,29", "ZD = 0,30–0,69", "ZD = 0,70–1,49", "ZD = 1,5"],
+          [
+              ["I", "7", "7", "7", "7"],
+              ["II", "20", "15", "15", "15"],
+              ["III", "30", "25", "20", "15"],
+          ],
+      )
       _mmo_cizelge_ekle(
           "Yön Arttırımı",
           ["YÖN", "G", "GB", "B", "KB", "K", "KD", "D", "GD"],
