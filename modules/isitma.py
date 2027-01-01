@@ -276,9 +276,27 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
             _plaka_kcal_82 = float(st.session_state.get("boyler_q_kcal_h_v97", 0) or 0)
         _plaka_kw_82 = _plaka_kcal_82 * 0.001163
         if "PLAKALI" in _boyler_tip_82 or "EŞANJÖR" in _boyler_tip_82 or "ESANJÖR" in _boyler_tip_82:
-            if _plaka_kw_82 > 0:
-                st.markdown("**KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ**")
-                st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_plaka_kw_82 * 1000:,.0f} W".replace(",", "."))
+            st.markdown("**KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ**")
+            _plaka_otomatik_w_82 = max(0.0, _plaka_kw_82 * 1000)
+            _plaka_manuel_aktif_key = "isil_yuk_plakali_manuel_aktif_v1"
+            _plaka_manuel_w_key = "isil_yuk_plakali_manuel_w_v1"
+            if _plaka_manuel_w_key not in st.session_state:
+                st.session_state[_plaka_manuel_w_key] = float(_plaka_otomatik_w_82)
+            st.checkbox(
+                "Plakalı eşanjör ısıl yükünü elle değiştirmek istiyorum",
+                key=_plaka_manuel_aktif_key,
+            )
+            if st.session_state.get(_plaka_manuel_aktif_key, False):
+                st.number_input(
+                    "Plakalı eşanjör ısıl yükü (W)",
+                    min_value=0.0,
+                    step=100.0,
+                    key=_plaka_manuel_w_key,
+                    format="%.0f",
+                )
+                st.caption(f"Otomatik hesaplanan değer: {_plaka_otomatik_w_82:,.0f} W".replace(",", "."))
+            else:
+                st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_plaka_otomatik_w_82:,.0f} W".replace(",", "."))
         elif _boyler_kw_82 > 0:
             st.markdown("**KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ**")
             st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_boyler_kw_82 * 1000:,.0f} W".replace(",", "."))
