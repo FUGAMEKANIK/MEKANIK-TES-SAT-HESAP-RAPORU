@@ -1,5 +1,6 @@
 import re
 import base64
+import io
 from io import BytesIO
 
 def _yangin_mevzuat_atiflarini_kaldir(metin):
@@ -5287,7 +5288,7 @@ if _rapor_olustur_sidebar:
 
       rapor_word_stillerini_uygula(doc)
   
-      buffer = BytesIO()
+      buffer = io.BytesIO()
       doc.save(buffer)
       buffer.seek(0)
   
