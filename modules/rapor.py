@@ -5088,8 +5088,9 @@ if _rapor_olustur_sidebar:
           try:
               _mmo_engine = "xlrd" if _mmo_fname.endswith(".xls") and not _mmo_fname.endswith(".xlsx") else "openpyxl"
               _mmo_df = pd.read_excel(_mmo_io.BytesIO(bytes(_mmo_raw)), sheet_name=0, header=None, dtype=str, engine=_mmo_engine)
-              _mmo_hucre = str(_mmo_df.iloc[14, 0] if _mmo_df.shape[0] > 14 and _mmo_df.shape[1] > 0 else "").upper()
-              _mmo_hucre = _mmo_hucre.replace("İ", "I").replace("Ş", "S").replace("Ü", "U")
+              # Excel I15: 15. satır (index 14), I sütunu (index 8).
+              _mmo_hucre = str(_mmo_df.iloc[14, 8] if _mmo_df.shape[0] > 14 and _mmo_df.shape[1] > 8 else "").upper()
+              _mmo_hucre = _mmo_hucre.replace("İ", "I").replace("Ş", "S").replace("Ü", "U").replace(". ", " ")
               _mmo_match = _mmo_re.search(r"(?<![A-Z])(?:III|II|I)(?![A-Z])", _mmo_hucre)
               if _mmo_match:
                   _mmo_secili_isletme = _mmo_match.group(0)
