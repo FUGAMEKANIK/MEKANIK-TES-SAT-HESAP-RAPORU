@@ -190,38 +190,63 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
 # -----------------------------------------------------------------------
 # 8.2 ISIL YÜKLER
 # -----------------------------------------------------------------------
+def _isil_yuk_zon_ekle(state_key, devre_key, devre_adi):
+    """Zon ekleme callback'i; widget çiziminden önce çalışır."""
+    zonlar = st.session_state.get(state_key, [])
+    yeni_no = len(zonlar) + 1
+    yeni_id = f"{devre_key}_{yeni_no}_{len(zonlar)}"
+    zonlar.append({"id": yeni_id, "ad": f"ZON-{yeni_no:02d} {devre_adi}", "w": 0.0})
+    st.session_state[state_key] = zonlar
+
+
+def _isil_yuk_zon_sil(state_key, zon_id):
+    """Zon silme callback'i."""
+    zonlar = st.session_state.get(state_key, [])
+    st.session_state[state_key] = [z for z in zonlar if str(z.get("id")) != str(zon_id)]
+
+
 def _isil_yuk_zon_editor(devre_key, devre_adi):
     """Devre zonlarını proje oturumunda saklar; ad ve yük elle düzenlenebilir."""
     state_key = f"isil_yuk_zonlari_{devre_key}_v1"
     if state_key not in st.session_state:
         st.session_state[state_key] = []
+
     st.markdown(f"**{devre_adi}**")
     zonlar = st.session_state[state_key]
     for i, zon in enumerate(zonlar):
+        zon_id = str(zon.get("id", i))
+        ad_key = f"{state_key}_ad_{zon_id}"
+        w_key = f"{state_key}_w_{zon_id}"
+        if ad_key not in st.session_state:
+            st.session_state[ad_key] = str(zon.get("ad", ""))
+        if w_key not in st.session_state:
+            st.session_state[w_key] = float(zon.get("w", 0.0) or 0.0)
+
         c1, c2, c3 = st.columns([5, 2, 1])
         with c1:
-            zon["ad"] = st.text_input(
-                f"Zon adı {i+1}", value=str(zon.get("ad", "")),
-                key=f"{state_key}_ad_{zon.get('id', i)}", label_visibility="collapsed",
-                placeholder="Zon açıklamasını yazınız"
+            st.text_input(
+                f"Zon adı {i+1}", key=ad_key,
+                label_visibility="collapsed", placeholder="Zon açıklamasını yazınız"
             )
         with c2:
-            zon["w"] = st.number_input(
-                f"Isıl yük (W) {i+1}", min_value=0.0, value=float(zon.get("w", 0.0)),
-                step=100.0, key=f"{state_key}_w_{zon.get('id', i)}",
-                label_visibility="collapsed", format="%.0f"
+            st.number_input(
+                f"Isıl yük (W) {i+1}", min_value=0.0, step=100.0,
+                key=w_key, label_visibility="collapsed", format="%.0f"
             )
         with c3:
-            if st.button("Sil", key=f"{state_key}_sil_{zon.get('id', i)}"):
-                st.session_state[state_key] = [z for j, z in enumerate(zonlar) if j != i]
-                st.rerun()
-        zonlar[i] = zon
-    if st.button(f"+ {devre_adi} zonu ekle", key=f"{state_key}_ekle"):
-        yeni = len(zonlar) + 1
-        zonlar.append({"id": f"{devre_key}_{yeni}_{len(zonlar)}", "ad": f"ZON-{yeni:02d} {devre_adi}", "w": 0.0})
-        st.session_state[state_key] = zonlar
-        st.rerun()
-    st.session_state[state_key] = zonlar
+            st.button(
+                "Sil", key=f"{state_key}_sil_{zon_id}",
+                on_click=_isil_yuk_zon_sil, args=(state_key, zon_id)
+            )
+
+        # Widget değerlerini rapor üreticisinin kullandığı zon kayıtlarına aktar.
+        zon["ad"] = st.session_state[ad_key]
+        zon["w"] = float(st.session_state[w_key])
+
+    st.button(
+        f"+ {devre_adi} zonu ekle", key=f"{state_key}_ekle",
+        on_click=_isil_yuk_zon_ekle, args=(state_key, devre_key, devre_adi)
+    )
 
 with st.expander("8.2 ISIL YÜKLER", expanded=False):
     st.subheader("8.2 ISIL YÜKLER")
