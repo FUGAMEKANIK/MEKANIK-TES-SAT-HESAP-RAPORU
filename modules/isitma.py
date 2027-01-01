@@ -285,25 +285,16 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
         _isil_yuk_zon_editor("radyator", "RADYATÖR ISITMA DEVRESİ")
         _isil_yuk_zon_editor("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ")
         _isil_yuk_zon_editor("klima_santrali", "KLİMA SANTRALİ DEVRESİ")
+        # Havuz plakalı ısıtma devresi standart ana devre olarak burada yer alır.
+        _isil_yuk_zon_editor("havuz_plakali", "HAVUZ PLAKALI ISITMA DEVRESİ")
 
-        # İsteğe bağlı özel ısıtma devreleri: varsayılan olarak boş başlar.
+        # İsteğe bağlı özel ana başlıklar: varsayılan olarak tamamen boş başlar.
         st.divider()
         st.markdown("**ÖZEL ISITMA YÜKLERİ**")
         st.caption("Standart devrelerin dışında kalan yükler için kendi başlığınızı oluşturabilirsiniz. Boş bırakılan başlıklar rapora aktarılmaz.")
         _ozel_key = "isil_yuk_ozel_basliklar_v1"
-        _ozel_hazir_key = "isil_yuk_ozel_basliklar_hazir_v1"
         if _ozel_key not in st.session_state:
-            st.session_state[_ozel_key] = [
-                {"id": "havuz_plakali", "ad": "HAVUZ PLAKALI ISITMA DEVRESİ"}
-            ]
-            st.session_state[_ozel_hazir_key] = True
-        elif not st.session_state.get(_ozel_hazir_key, False):
-            # Önceki sürümden boş listeyle gelen oturumlara başlığı bir kez ekle.
-            if not st.session_state.get(_ozel_key):
-                st.session_state[_ozel_key] = [
-                    {"id": "havuz_plakali", "ad": "HAVUZ PLAKALI ISITMA DEVRESİ"}
-                ]
-            st.session_state[_ozel_hazir_key] = True
+            st.session_state[_ozel_key] = []
 
         if st.button("+ Özel ısıtma başlığı oluştur"):
             _ozel_liste = st.session_state.get(_ozel_key, [])
@@ -322,15 +313,16 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
             _oc1, _oc2 = st.columns([5, 1])
             with _oc1:
                 st.text_input(
-                    f"Özel devre başlığı {_oi+1}",
+                    f"Özel ana başlık {_oi+1}",
                     key=_oad_key,
-                    placeholder="Örn. HAVUZ ISITMA DEVRESİ",
+                    placeholder="Örn. A ZONU / B ZONU / ÖZEL ISITMA DEVRESİ",
                 )
             with _oc2:
                 if st.button(f"Başlığı sil {_oi+1}"):
                     _ozel_silinecek = _oid
             _ozel["ad"] = str(st.session_state.get(_oad_key, "")).strip()
             if _ozel["ad"]:
+                st.caption("Bu ana başlığın altına istediğiniz kadar alt zon ekleyebilirsiniz.")
                 _isil_yuk_zon_editor(f"ozel_{_oid}", _ozel["ad"].upper())
 
         if _ozel_silinecek is not None:
