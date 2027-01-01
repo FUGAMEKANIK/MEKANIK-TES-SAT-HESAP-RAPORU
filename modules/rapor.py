@@ -5333,7 +5333,7 @@ if _rapor_olustur_sidebar:
 
       rapor_word_stillerini_uygula(doc)
   
-      buffer = io.BytesIO()
+      buffer = BytesIO()
       doc.save(buffer)
       buffer.seek(0)
   
