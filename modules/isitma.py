@@ -189,15 +189,51 @@ with st.expander("8.1 GENEL BİLGİLER", expanded=False):
 
 # -----------------------------------------------------------------------
 # 8.2 ISIL YÜKLER
-# Şimdilik yalnızca bölüm başlıkları açılmıştır; hesap ve içerikler
-# kullanıcının vereceği alt başlıklara göre daha sonra eklenecektir.
 # -----------------------------------------------------------------------
+def _isil_yuk_zon_editor(devre_key, devre_adi):
+    """Devre zonlarını proje oturumunda saklar; ad ve yük elle düzenlenebilir."""
+    state_key = f"isil_yuk_zonlari_{devre_key}_v1"
+    if state_key not in st.session_state:
+        st.session_state[state_key] = []
+    st.markdown(f"**{devre_adi}**")
+    zonlar = st.session_state[state_key]
+    for i, zon in enumerate(zonlar):
+        c1, c2, c3 = st.columns([5, 2, 1])
+        with c1:
+            zon["ad"] = st.text_input(
+                f"Zon adı {i+1}", value=str(zon.get("ad", "")),
+                key=f"{state_key}_ad_{zon.get('id', i)}", label_visibility="collapsed",
+                placeholder="Zon açıklamasını yazınız"
+            )
+        with c2:
+            zon["w"] = st.number_input(
+                f"Isıl yük (W) {i+1}", min_value=0.0, value=float(zon.get("w", 0.0)),
+                step=100.0, key=f"{state_key}_w_{zon.get('id', i)}",
+                label_visibility="collapsed", format="%.0f"
+            )
+        with c3:
+            if st.button("Sil", key=f"{state_key}_sil_{zon.get('id', i)}"):
+                st.session_state[state_key] = [z for j, z in enumerate(zonlar) if j != i]
+                st.rerun()
+        zonlar[i] = zon
+    if st.button(f"+ {devre_adi} zonu ekle", key=f"{state_key}_ekle"):
+        yeni = len(zonlar) + 1
+        zonlar.append({"id": f"{devre_key}_{yeni}_{len(zonlar)}", "ad": f"ZON-{yeni:02d} {devre_adi}", "w": 0.0})
+        st.session_state[state_key] = zonlar
+        st.rerun()
+    st.session_state[state_key] = zonlar
+
 with st.expander("8.2 ISIL YÜKLER", expanded=False):
     st.subheader("8.2 ISIL YÜKLER")
-    st.caption("Isıtma ve soğutma ısıl yükleri bu bölüm altında ayrı ayrı gösterilecektir.")
-
-    with st.expander("8.2.1 ISITMA TESİSATI", expanded=False):
-        st.subheader("8.2.1 ISITMA TESİSATI")
-
+    with st.expander("8.2.1 ISITMA YÜKLERİ", expanded=False):
+        st.subheader("8.2.1 ISITMA YÜKLERİ")
+        st.caption("Boyler ve plakalı eşanjör yükleri sıhhi tesisattan otomatik alınır. Diğer devrelerin zonlarını aşağıdan ekleyebilirsiniz.")
+        st.markdown("**KULLANMA SICAK SUYU BOYLER ISITMA DEVRESİ**")
+        st.caption("Sıhhi tesisat bölümündeki nihai boyler ısı yükü otomatik aktarılır.")
+        st.markdown("**KULLANMA SICAK SUYU PLAKALI EŞANJÖR ISITMA DEVRESİ**")
+        st.caption("Sıhhi tesisat bölümünde plakalı eşanjör seçilmiş ve yük oluşmuşsa otomatik aktarılır.")
+        _isil_yuk_zon_editor("radyator", "RADYATÖR ISITMA DEVRESİ")
+        _isil_yuk_zon_editor("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ")
+        _isil_yuk_zon_editor("klima_santrali", "KLİMA SANTRALİ DEVRESİ")
     with st.expander("8.2.2 SOĞUTMA TESİSATI", expanded=False):
         st.subheader("8.2.2 SOĞUTMA TESİSATI")
