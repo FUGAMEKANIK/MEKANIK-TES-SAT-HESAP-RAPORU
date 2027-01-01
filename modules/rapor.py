@@ -4941,9 +4941,9 @@ if _rapor_olustur_sidebar:
       _enf_formula_run.font.size = Pt(12)
 
       _enf_definitions = [
-          "a : Hava sızıntısı katsayısı (m³ / mh) Çizelge 8.6 dan alınmıştır",
+          "a : Hava sızıntısı katsayısı (m³ / mh) Çizelge 7 den alınmıştır",
           "L : Pencere veya kapının açılan kısımlarının metre olarak çevre uzunluğu (m)",
-          "R : Oda durum katsayısı (birimsiz) Çizelge 8.6.2 den alınmıştır.",
+          "R : Oda durum katsayısı (birimsiz) Çizelge 8 den alınmıştır.",
           "H : Yapı durum katsayısı (kWh / m³°C) Çizelge 8.6.3 den bölge durumu rüzgarlı, yapı durumu serbest ve ayrık düzen olarak kabul edilmiştir.",
       ]
       for _enf_text in _enf_definitions:
