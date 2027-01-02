@@ -5513,6 +5513,34 @@ if _rapor_olustur_sidebar:
               _r822_baslik = doc.add_heading("8.2.2 SOĞUTMA TESİSATI", level=3)
               _r822_baslik.paragraph_format.keep_with_next = True
 
+              _sogutma_devreler = []
+              for _key, _baslik in [
+                  ("sogutma_fan_coil", "FAN COIL SOĞUTMA DEVRESİ"),
+                  ("sogutma_klima_santrali", "KLİMA SANTRALİ SOĞUTMA DEVRESİ"),
+                  ("sogutma_vrf", "VRF SOĞUTMA DEVRESİ"),
+              ]:
+                  _zonlar = st.session_state.get(f"isil_yuk_zonlari_{_key}_v1", []) or []
+                  _aktif_zonlar = [
+                      (str(_z.get("ad", "")).strip(), float(_z.get("w", 0) or 0))
+                      for _z in _zonlar
+                      if str(_z.get("ad", "")).strip() and float(_z.get("w", 0) or 0) > 0
+                  ]
+                  if _aktif_zonlar:
+                      _sogutma_devreler.append((_baslik, _aktif_zonlar))
+
+              _sogutma_genel_toplam = 0.0
+              for _devre_adi, _zonlar in _sogutma_devreler:
+                  _devre_toplam = sum(_w for _, _w in _zonlar)
+                  if _devre_toplam <= 0:
+                      continue
+                  _isil_satir(_devre_adi, _devre_toplam, _kalin=True)
+                  for _zon_adi, _zon_w in _zonlar:
+                      _isil_satir(_zon_adi, _zon_w, _seviye=1)
+                  _sogutma_genel_toplam += _devre_toplam
+
+              if _sogutma_genel_toplam > 0:
+                  _isil_satir("Soğutma Yük Genel Toplam", _sogutma_genel_toplam, _kalin=True, _gri=True)
+
       # ANA BÖLÜM NUMARALARI — SIHHİ TESİSAT RAPORDAN ÇIKARILDIYSA
       # Bu modülde sıhhi tesisatın gerçek seçim değişkeni bolum_6_aktif'tir.
       # rapor_bolum_6 gibi farklı bir session_state anahtarına bakmak, kapatılan
