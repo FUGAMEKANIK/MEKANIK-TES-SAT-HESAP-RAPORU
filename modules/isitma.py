@@ -320,6 +320,7 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
             else:
                 st.caption(f"Sıhhi tesisat 6.3.3 bölümünden otomatik alınan ısıl yük: {_boyler_otomatik_w_82:,.0f} W".replace(",", "."))
         _isil_yuk_zon_editor("radyator", "RADYATÖR ISITMA DEVRESİ")
+        _isil_yuk_zon_editor("fan_coil", "FAN COIL ISITMA DEVRESİ")
         _isil_yuk_zon_editor("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ")
         _isil_yuk_zon_editor("klima_santrali", "KLİMA SANTRALİ DEVRESİ")
         # Havuz plakalı ısıtma devresi standart ana devre olarak burada yer alır.
