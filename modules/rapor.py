@@ -5528,6 +5528,22 @@ if _rapor_olustur_sidebar:
                   if _aktif_zonlar:
                       _sogutma_devreler.append((_baslik, _aktif_zonlar))
 
+              # Kullanıcının oluşturduğu isteğe bağlı özel soğutma başlıkları.
+              _sog_ozel_basliklar = st.session_state.get("sogutma_ozel_basliklar_v1", []) or []
+              for _soi, _sog_ozel in enumerate(_sog_ozel_basliklar):
+                  _sog_ozel_adi = str(_sog_ozel.get("ad", "")).strip()
+                  if not _sog_ozel_adi:
+                      continue
+                  _sog_ozel_zon_key = f"sog_ozel_{_sog_ozel.get('id', _soi)}"
+                  _sog_ozel_zonlar = st.session_state.get(f"isil_yuk_zonlari_{_sog_ozel_zon_key}_v1", []) or []
+                  _sog_ozel_aktif_zonlar = [
+                      (str(_z.get("ad", "")).strip(), float(_z.get("w", 0) or 0))
+                      for _z in _sog_ozel_zonlar
+                      if str(_z.get("ad", "")).strip() and float(_z.get("w", 0) or 0) > 0
+                  ]
+                  if _sog_ozel_aktif_zonlar:
+                      _sogutma_devreler.append((_sog_ozel_adi.upper(), _sog_ozel_aktif_zonlar))
+
               _sogutma_genel_toplam = 0.0
               for _devre_adi, _zonlar in _sogutma_devreler:
                   _devre_toplam = sum(_w for _, _w in _zonlar)
