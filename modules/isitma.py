@@ -371,3 +371,7 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
             st.rerun()
     with st.expander("8.2.2 SOĞUTMA TESİSATI", expanded=False):
         st.subheader("8.2.2 SOĞUTMA TESİSATI")
+        st.caption("Soğutma devrelerinin zonlarını ekleyebilir, zon adlarını ve soğutma yüklerini elle düzenleyebilirsiniz.")
+        _isil_yuk_zon_editor("sogutma_fan_coil", "FAN COIL SOĞUTMA DEVRESİ")
+        _isil_yuk_zon_editor("sogutma_klima_santrali", "KLİMA SANTRALİ SOĞUTMA DEVRESİ")
+        _isil_yuk_zon_editor("sogutma_vrf", "VRF SOĞUTMA DEVRESİ")
