@@ -5469,6 +5469,7 @@ if _rapor_olustur_sidebar:
 
               for _key, _baslik in [
                   ("radyator", "RADYATÖR DEVRESİ"),
+                  ("fan_coil", "FAN COIL ISITMA DEVRESİ"),
                   ("sicak_hava", "SICAK HAVA APAREYİ DEVRESİ"),
                   ("klima_santrali", "KLİMA SANTRALİ DEVRESİ"),
                   ("havuz_plakali", "HAVUZ PLAKALI ISITMA DEVRESİ"),
