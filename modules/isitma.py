@@ -375,3 +375,40 @@ with st.expander("8.2 ISIL YÜKLER", expanded=False):
         _isil_yuk_zon_editor("sogutma_fan_coil", "FAN COIL SOĞUTMA DEVRESİ")
         _isil_yuk_zon_editor("sogutma_klima_santrali", "KLİMA SANTRALİ SOĞUTMA DEVRESİ")
         _isil_yuk_zon_editor("sogutma_vrf", "VRF SOĞUTMA DEVRESİ")
+
+        # İsteğe bağlı özel soğutma yükleri: ayrı ana başlık ve zonlar.
+        st.divider()
+        st.markdown("**ÖZEL SOĞUTMA YÜKLERİ**")
+        st.caption("Standart soğutma devrelerinin dışında kalan yükler için özel başlık oluşturabilirsiniz. Boş başlıklar ve sıfır yükler rapora aktarılmaz.")
+        _sog_ozel_key = "sogutma_ozel_basliklar_v1"
+        if _sog_ozel_key not in st.session_state:
+            st.session_state[_sog_ozel_key] = []
+
+        if st.button("+ Özel soğutma başlığı oluştur"):
+            _sog_ozel_liste = st.session_state.get(_sog_ozel_key, [])
+            _sog_ozel_no = len(_sog_ozel_liste) + 1
+            _sog_ozel_id = f"sog_ozel_{_sog_ozel_no}_{len(_sog_ozel_liste)}"
+            _sog_ozel_liste.append({"id": _sog_ozel_id, "ad": ""})
+            st.session_state[_sog_ozel_key] = _sog_ozel_liste
+            st.rerun()
+
+        _sog_ozel_silinecek = None
+        for _soi, _sog_ozel in enumerate(list(st.session_state.get(_sog_ozel_key, []))):
+            _soid = str(_sog_ozel.get("id", _soi))
+            _soad_key = f"{_sog_ozel_key}_ad_{_soid}"
+            if _soad_key not in st.session_state:
+                st.session_state[_soad_key] = str(_sog_ozel.get("ad", ""))
+            _soc1, _soc2 = st.columns([5, 1])
+            with _soc1:
+                st.text_input(f"Özel soğutma ana başlığı {_soi+1}", key=_soad_key, placeholder="Örn. PROSES SOĞUTMA DEVRESİ")
+            with _soc2:
+                if st.button(f"Başlığı sil {_soi+1}"):
+                    _sog_ozel_silinecek = _soid
+            _sog_ozel["ad"] = str(st.session_state.get(_soad_key, "")).strip()
+            if _sog_ozel["ad"]:
+                st.caption("Bu başlığın altına istediğiniz kadar zon ekleyebilirsiniz.")
+                _isil_yuk_zon_editor(f"sog_ozel_{_soid}", _sog_ozel["ad"].upper())
+
+        if _sog_ozel_silinecek is not None:
+            st.session_state[_sog_ozel_key] = [x for x in st.session_state.get(_sog_ozel_key, []) if str(x.get("id")) != str(_sog_ozel_silinecek)]
+            st.rerun()
